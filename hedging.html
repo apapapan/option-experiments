@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Discrete delta hedging simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#ffffff; --ink:#1d2430; --muted:#5b6675; --rule:#d6e6f3; --panel:#eef6fd;
+  --cyan:#0076C2; --put:#C8641E; --bar:#0076C2; --focus:#0076C2; --grid:#e7edf3; --bad:#b3261e;
+  color-scheme: light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+    --cyan:#4db2ff; --put:#f09a5a; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+  --cyan:#4db2ff; --put:#f09a5a; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80;
+  color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Source Sans 3","Source Sans Pro","Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45}
+.m{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-style:italic}
+.app{display:grid;grid-template-columns:14px minmax(290px,340px) 1fr;min-height:100vh}
+.bar{background:var(--bar)}
+aside{border-right:1px solid var(--rule);padding:22px 22px 28px}
+main{padding:22px 26px 32px;min-width:0}
+h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:1.55rem;line-height:1.2;margin:0 0 4px;color:var(--cyan)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
+.seg{display:flex;border:1px solid var(--cyan);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--cyan);font:inherit;font-weight:600;padding:6px 8px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--cyan)}
+.seg button[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.param{margin-bottom:12px}
+.param label,.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.95rem}
+.param .name{font-weight:600}
+input[type=number],select{font:inherit;font-size:.92rem;padding:2px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:5.6em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--cyan);margin:6px 0 0}
+input[type=checkbox]{accent-color:var(--cyan)}
+.hint{font-size:.82rem;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer}
+.btn.primary{background:var(--cyan);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
+.tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--cyan);border-bottom-color:var(--cyan)}
+.readout{background:var(--panel);border-left:4px solid var(--cyan);padding:10px 14px;margin:0 0 14px;overflow-x:auto}
+.readout table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout th,.readout td{padding:2px 16px 2px 0;text-align:left;font-weight:400}
+.readout th{color:var(--muted);font-size:.85rem}
+.readout td{font-size:1.02rem}
+.readout .em{font-weight:700;color:var(--cyan)}
+.plot{width:100%}
+#plot-path{height:640px}
+.playrow{display:flex;align-items:center;gap:12px;margin:4px 0 6px}
+.playrow input[type=range]{flex:1;margin:0}
+.playrow output{font-variant-numeric:tabular-nums;min-width:8.5em;text-align:right;color:var(--muted);font-size:.9rem}
+.manyctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two .plot{height:360px}
+.note{font-size:.9rem;color:var(--muted);max-width:78ch;margin:10px 0 0}
+.note p{margin:0 0 6px}
+.status{font-size:.9rem;color:var(--muted)}
+.cmp{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+.cmp th,.cmp td{padding:4px 14px;border-bottom:1px solid var(--rule);text-align:right}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp caption{text-align:left;font-weight:700;padding-bottom:6px}
+.tablewrap{overflow-x:auto}
+[hidden]{display:none !important}
+@media (max-width:900px){
+  .app{grid-template-columns:8px 1fr}
+  aside{grid-column:2;border-right:0;border-bottom:1px solid var(--rule)}
+  main{grid-column:2;padding:18px 14px 28px}
+  .bar{grid-row:1 / span 2}
+  .two{grid-template-columns:1fr}
+  #plot-path{height:560px}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar" aria-hidden="true"></div>
+  <aside aria-label="Simulation settings">
+    <h1>Discrete delta hedging</h1>
+    <p class="sub">A bank sells an option, receives the Black–Scholes premium, and hedges by holding Δ shares, rebalancing every δ<span class="m">t</span>.</p>
+
+    <fieldset>
+      <legend>Scenario</legend>
+      <select id="preset" aria-label="Scenario" style="width:100%">
+        <option value="itm">Book Fig. 9.1: call expiring in-the-money</option>
+        <option value="otm">Book Fig. 9.2: call expiring out-of-the-money</option>
+        <option value="atm">Book Fig. 9.3: call expiring near the money</option>
+        <option value="lecture">Lecture example: S = 100, K = 105, 6 months</option>
+        <option value="custom">Custom</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>Option sold by the bank</legend>
+      <div class="seg" role="group" aria-label="Option type" style="margin-bottom:10px">
+        <button type="button" data-type="call" aria-pressed="true">Call</button>
+        <button type="button" data-type="put" aria-pressed="false">Put</button>
+      </div>
+      <div class="param"><label for="K"><span><span class="name">Strike</span> <span class="m">K</span></span><input id="K" type="number" step="0.1" min="0.01"></label></div>
+      <div class="param"><label for="T"><span><span class="name">Maturity</span> <span class="m">T</span> (years)</span><input id="T" type="number" step="0.25" min="0.1" max="10"></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Stock and bank account</legend>
+      <div class="param"><label for="S0"><span><span class="name">Initial price</span> <span class="m">S</span><sub>0</sub></span><input id="S0" type="number" step="0.1" min="0.01"></label></div>
+      <div class="param">
+        <label for="sigma-n"><span><span class="name">Volatility</span> <span class="m">σ</span> (%)</span><input id="sigma-n" type="number" min="5" max="80" step="1"></label>
+        <input id="sigma" type="range" min="5" max="80" step="1" aria-label="Volatility in percent">
+      </div>
+      <div class="param">
+        <label for="mu-n"><span><span class="name">Drift</span> <span class="m">μ</span> (%)</span><input id="mu-n" type="number" min="-20" max="50" step="0.5"></label>
+        <input id="mu" type="range" min="-20" max="50" step="0.5" aria-label="Drift in percent">
+        <div class="hint">Moves the stock, but not the price or the hedge.</div>
+      </div>
+      <div class="param">
+        <label for="r-n"><span><span class="name">Interest rate</span> <span class="m">r</span> (%)</span><input id="r-n" type="number" min="-2" max="15" step="0.5"></label>
+        <input id="r" type="range" min="-2" max="15" step="0.5" aria-label="Interest rate in percent">
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Hedging</legend>
+      <div class="param">
+        <label for="dt"><span><span class="name">Rebalance every</span> δ<span class="m">t</span></span>
+          <select id="dt">
+            <option value="0.1">0.1 years</option>
+            <option value="0.08333333333333333">1/12 year (monthly)</option>
+            <option value="0.05">0.05 years</option>
+            <option value="0.02">0.02 years</option>
+            <option value="0.01">0.01 years</option>
+            <option value="0.004">0.004 years (≈ daily)</option>
+            <option value="0.002">0.002 years</option>
+            <option value="0.001">0.001 years</option>
+          </select></label>
+        <div class="hint" id="Ninfo"></div>
+      </div>
+      <div class="param">
+        <label class="row" style="justify-content:flex-start;gap:8px"><input type="checkbox" id="samevol" checked> The bank knows the true volatility</label>
+      </div>
+      <div class="param" id="hedgevol-wrap" hidden>
+        <label for="sh-n"><span><span class="name">Volatility used by the bank</span> <span class="m">σ̂</span> (%)</span><input id="sh-n" type="number" min="5" max="80" step="1"></label>
+        <input id="sh" type="range" min="5" max="80" step="1" aria-label="Hedging volatility in percent">
+        <div class="hint">Used for the premium and for Δ. The stock still moves with σ.</div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Random path</legend>
+      <div class="row"><label for="seed">Seed</label><input id="seed" type="number" min="1" step="1"></div>
+      <div class="btns"><button type="button" class="btn primary" id="newpath">New random path</button></div>
+      <p class="hint">The same seed always gives the same path, so you can change one setting and compare.</p>
+    </fieldset>
+  </aside>
+
+  <main>
+    <nav class="tabs" aria-label="Views">
+      <a href="#path" data-view="path">One path</a>
+      <a href="#many" data-view="many">Many paths</a>
+    </nav>
+
+    <section id="view-path" aria-label="One simulated hedge">
+      <div class="readout" aria-live="polite"><table>
+        <thead><tr><th>premium <span class="m">V</span><sub>0</sub></th><th>shares <span class="m">A</span><sub>0</sub></th><th>cash <span class="m">D</span><sub>0</sub></th><th><span class="m">S<sub>T</sub></span></th><th>payoff</th><th>portfolio Π<sub><span class="m">T</span></sub></th><th>hedging error</th><th>shares traded</th></tr></thead>
+        <tbody><tr><td id="o-V0"></td><td id="o-A0"></td><td id="o-D0"></td><td id="o-ST"></td><td id="o-pay"></td><td id="o-PiT"></td><td class="em" id="o-err"></td><td id="o-trd"></td></tr></tbody>
+      </table></div>
+      <div class="playrow">
+        <button type="button" class="btn" id="play">Play</button>
+        <input type="range" id="scrub" min="0" max="100" value="100" aria-label="Show the hedge up to this time">
+        <output id="scrub-out" for="scrub"></output>
+      </div>
+      <div id="plot-path" class="plot"></div>
+      <div class="note">
+        <p>From top: the stock price (dashed: strike), the number of shares held <span class="m">A</span> = Δ, the cash account <span class="m">D</span> (negative means borrowing), and the portfolio Π compared with the Black–Scholes value <span class="m">V</span>(<span class="m">S</span>(<span class="m">t</span>),<span class="m">t</span>) (circles).</p>
+        <p>Hedging error = Π<sub><span class="m">T</span></sub> − payoff. Positive: the bank keeps money; negative: the bank loses money. Try a smaller δ<span class="m">t</span>, or the near-the-money scenario, where Δ jumps between 0 and 1 close to maturity.</p>
+      </div>
+    </section>
+
+    <section id="view-many" aria-label="Many simulated hedges" hidden>
+      <div class="manyctl">
+        <label for="M">Number of paths
+          <select id="M"><option>100</option><option selected>500</option><option>1000</option><option>2000</option></select></label>
+        <button type="button" class="btn primary" id="run">Run simulation</button>
+        <button type="button" class="btn" id="cmp">Compare rebalancing frequencies</button>
+        <span class="status" id="status" aria-live="polite"></span>
+      </div>
+      <div class="readout"><table>
+        <thead><tr><th>paths</th><th>premium <span class="m">V</span><sub>0</sub></th><th>mean error</th><th>mean |error|</th><th>std of error</th><th>worst loss</th></tr></thead>
+        <tbody><tr><td id="m-M">–</td><td id="m-V0">–</td><td id="m-mean">–</td><td id="m-abs">–</td><td class="em" id="m-std">–</td><td id="m-min">–</td></tr></tbody>
+      </table></div>
+      <div class="two">
+        <div id="plot-scatter" class="plot"></div>
+        <div id="plot-hist" class="plot"></div>
+      </div>
+      <div class="tablewrap" id="cmp-wrap" hidden>
+        <table class="cmp" id="cmp-table">
+          <caption>Hedging error for different rebalancing steps (same paths count and seed)</caption>
+          <thead><tr><th>δ<span class="m">t</span></th><th>rebalancing dates</th><th>mean |error|</th><th>std of error</th><th>std ÷ √δ<span class="m">t</span></th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div class="note">
+        <p>Left: each dot is one path, final stock price <span class="m">S<sub>T</sub></span> against the final portfolio value Π<sub><span class="m">T</span></sub>. If hedging works, the dots lie on the payoff (the hockey stick). Right: the distribution of the hedging error.</p>
+        <p>Things to try: change μ (the dots stay on the hockey stick, since pricing and hedging do not depend on μ); compare rebalancing frequencies (the error shrinks like √δ<span class="m">t</span>); let the bank use too low a volatility (the error is no longer centred at zero: the bank systematically loses).</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+function erfc(x){var z=Math.abs(x),t=1/(1+0.5*z);var a=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?a:2-a;}
+function Phi(x){return 0.5*erfc(-x/Math.SQRT2);}
+function bs(isCall,S,K,r,sig,tau){
+  if(tau<=1e-12){ if(isCall) return {V:Math.max(S-K,0),D:S>K?1:(S<K?0:0.5)}; return {V:Math.max(K-S,0),D:S<K?-1:(S>K?0:-0.5)}; }
+  var sq=sig*Math.sqrt(tau),d1=(Math.log(S/K)+(r+0.5*sig*sig)*tau)/sq,d2=d1-sq,N1=Phi(d1),disc=K*Math.exp(-r*tau);
+  var C=S*N1-disc*Phi(d2);
+  return isCall?{V:C,D:N1}:{V:C-S+disc,D:N1-1};
+}
+function rng(seed){var a=seed>>>0;var spare=null;
+  function u(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+  return function(){ if(spare!==null){var s=spare;spare=null;return s;} var u1,u2; do{u1=u();}while(u1<=1e-300); u2=u();
+    var R=Math.sqrt(-2*Math.log(u1)),th=2*Math.PI*u2; spare=R*Math.sin(th); return R*Math.cos(th);};}
+// p: {isCall,S0,K,T,r,sigma(true),sigHedge,mu,dt}
+function simPath(p,seed){
+  var N=Math.max(1,Math.round(p.T/p.dt)),dt=p.T/N,g=rng(seed);
+  var t=new Float64Array(N+1),S=new Float64Array(N+1),A=new Float64Array(N+1),D=new Float64Array(N+1),Pi=new Float64Array(N+1),V=new Float64Array(N+1);
+  S[0]=p.S0; var b=bs(p.isCall,p.S0,p.K,p.r,p.sigHedge,p.T); V[0]=b.V; A[0]=b.D; D[0]=V[0]-A[0]*p.S0; Pi[0]=V[0];
+  var traded=0;
+  for(var i=0;i<N;i++){
+    t[i+1]=(i+1)*dt;
+    S[i+1]=S[i]*Math.exp((p.mu-0.5*p.sigma*p.sigma)*dt+p.sigma*Math.sqrt(dt)*g());
+    Pi[i+1]=A[i]*S[i+1]+(1+p.r*dt)*D[i];
+    var bb=bs(p.isCall,S[i+1],p.K,p.r,p.sigHedge,p.T-t[i+1]); V[i+1]=bb.V; A[i+1]=bb.D;
+    D[i+1]=(1+p.r*dt)*D[i]+(A[i]-A[i+1])*S[i+1];
+    traded+=Math.abs(A[i+1]-A[i]);
+  }
+  return {N:N,dt:dt,t:t,S:S,A:A,D:D,Pi:Pi,V:V,err:Pi[N]-V[N],traded:traded};
+}
+function simMany(p,M,seed){
+  var N=Math.max(1,Math.round(p.T/p.dt)),dt=p.T/N,g=rng(seed);
+  var b0=bs(p.isCall,p.S0,p.K,p.r,p.sigHedge,p.T);
+  var ST=new Float64Array(M),PT=new Float64Array(M),E=new Float64Array(M);
+  var drift=(p.mu-0.5*p.sigma*p.sigma)*dt,vol=p.sigma*Math.sqrt(dt),gr=1+p.r*dt;
+  for(var m=0;m<M;m++){
+    var S=p.S0,A=b0.D,D=b0.V-A*p.S0;
+    for(var i=0;i<N;i++){
+      S=S*Math.exp(drift+vol*g());
+      var An=bs(p.isCall,S,p.K,p.r,p.sigHedge,p.T-(i+1)*dt).D;
+      D=gr*D+(A-An)*S; A=An;
+    }
+    var pay=p.isCall?Math.max(S-p.K,0):Math.max(p.K-S,0);
+    ST[m]=S; PT[m]=A*S+D; E[m]=PT[m]-pay;
+  }
+  return {ST:ST,PT:PT,E:E,V0:b0.V};
+}
+(function(){
+"use strict";
+var PRESETS={
+  itm:{type:"call",S0:1,K:1.5,T:5,r:5,sigma:30,mu:5.5,dt:"0.01",seed:13},
+  otm:{type:"call",S0:1,K:2.5,T:5,r:5,sigma:30,mu:5.5,dt:"0.01",seed:65},
+  atm:{type:"call",S0:1,K:1.9,T:5,r:5,sigma:30,mu:5.5,dt:"0.01",seed:279},
+  lecture:{type:"call",S0:100,K:105,T:0.5,r:3,sigma:25,mu:8,dt:"0.004",seed:1}
+};
+var st={type:"call",S0:1,K:1.5,T:5,r:5,sigma:30,mu:5.5,dt:"0.01",seed:13,same:true,sh:30};
+var $=function(id){return document.getElementById(id);};
+function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function fmt(x,d){return (x===undefined||!isFinite(x))?"–":x.toFixed(d);}
+function dec(){ return st.S0>=20?2:4; }
+
+function params(){
+  return {isCall:st.type==="call",S0:st.S0,K:st.K,T:st.T,r:st.r/100,sigma:st.sigma/100,
+    sigHedge:(st.same?st.sigma:st.sh)/100,mu:st.mu/100,dt:parseFloat(st.dt)};
+}
+
+/* ---------- controls ---------- */
+function syncInputs(){
+  ["S0","K","T"].forEach(function(k){$(k).value=st[k];});
+  ["sigma","mu","r","sh"].forEach(function(k){$(k).value=st[k];$(k+"-n").value=st[k];});
+  $("dt").value=st.dt; $("seed").value=st.seed; $("samevol").checked=st.same;
+  $("hedgevol-wrap").hidden=st.same;
+  document.querySelectorAll("[data-type]").forEach(function(b){b.setAttribute("aria-pressed",String(b.dataset.type===st.type));});
+  var N=Math.max(1,Math.round(st.T/parseFloat(st.dt)));
+  $("Ninfo").textContent=N+" rebalancing dates until maturity.";
+}
+function touched(){ $("preset").value="custom"; changed(); }
+function changed(){ syncInputs(); invalidateMany(); scheduleRender(); }
+
+$("preset").addEventListener("change",function(){
+  var p=PRESETS[this.value]; if(!p) return;
+  Object.assign(st,p,{same:true,sh:p.sigma}); changed();
+});
+document.querySelectorAll("[data-type]").forEach(function(b){
+  b.addEventListener("click",function(){st.type=b.dataset.type;touched();});
+});
+["S0","K","T"].forEach(function(k){
+  $(k).addEventListener("change",function(){
+    var v=parseFloat(this.value),lo=parseFloat(this.min)||0.01,hi=this.max?parseFloat(this.max):1e9;
+    if(!isFinite(v)) v=st[k]; st[k]=Math.min(hi,Math.max(lo,v)); touched();
+  });
+});
+["sigma","mu","r","sh"].forEach(function(k){
+  $(k).addEventListener("input",function(){st[k]=parseFloat(this.value);if(k==="sigma"&&st.same)st.sh=st.sigma;touched();});
+  $(k+"-n").addEventListener("change",function(){
+    var v=parseFloat(this.value),lo=parseFloat(this.min),hi=parseFloat(this.max);
+    if(!isFinite(v)) v=st[k]; st[k]=Math.min(hi,Math.max(lo,v)); if(k==="sigma"&&st.same)st.sh=st.sigma; touched();
+  });
+});
+$("dt").addEventListener("change",function(){st.dt=this.value;touched();});
+$("samevol").addEventListener("change",function(){st.same=this.checked; if(!st.same&&st.sh===st.sigma) st.sh=Math.max(5,st.sigma-10); touched();});
+$("seed").addEventListener("change",function(){var v=Math.round(parseFloat(this.value));st.seed=isFinite(v)&&v>0?v:1;touched();});
+$("newpath").addEventListener("click",function(){st.seed=1+Math.floor(Math.random()*99999);touched();});
+
+/* ---------- views ---------- */
+function view(){return location.hash==="#many"?"many":"path";}
+function applyView(){
+  var v=view();
+  $("view-path").hidden=v!=="path"; $("view-many").hidden=v!=="many";
+  document.querySelectorAll(".tabs a").forEach(function(a){
+    if(a.dataset.view===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  scheduleRender(true);
+}
+window.addEventListener("hashchange",applyView);
+
+/* ---------- one path ---------- */
+var path=null, upto=null, playing=false;
+var cfg={displayModeBar:false,responsive:true};
+function baseFont(){return {family:"Source Sans 3, Segoe UI, Helvetica, Arial, sans-serif",size:13,color:css("--ink")};}
+function rangeOf(a,pad){var lo=Infinity,hi=-Infinity;for(var i=0;i<a.length;i++){if(a[i]<lo)lo=a[i];if(a[i]>hi)hi=a[i];}
+  var p=(hi-lo)*(pad||0.08)||Math.abs(hi)*0.1||0.1;return [lo-p,hi+p];}
+function sl(a,k){return Array.prototype.slice.call(a,0,k+1);}
+
+function computePath(){ path=simPath(params(),st.seed); if(upto===null||upto>path.N||!playing) upto=path.N;
+  $("scrub").max=path.N; $("scrub").value=upto; }
+
+function renderReadout(){
+  var p=path,d=dec(),pay=st.type==="call"?Math.max(p.S[p.N]-st.K,0):Math.max(st.K-p.S[p.N],0);
+  $("o-V0").textContent=fmt(p.V[0],d+2); $("o-A0").textContent=fmt(p.A[0],4); $("o-D0").textContent=fmt(p.D[0],d+2);
+  $("o-ST").textContent=fmt(p.S[p.N],d); $("o-pay").textContent=fmt(pay,d+2); $("o-PiT").textContent=fmt(p.Pi[p.N],d+2);
+  $("o-err").textContent=(p.err>=0?"+":"")+fmt(p.err,d+2); $("o-trd").textContent=fmt(p.traded,2);
+}
+function renderPath(){
+  var p=path,k=upto,t=sl(p.t,k),cy=css("--cyan"),pu=css("--put"),ink=css("--ink"),mu=css("--muted"),gr=css("--grid");
+  var step=Math.max(1,Math.floor(p.N/60)),tv=[],vv=[];
+  for(var i=0;i<=k;i+=step){tv.push(p.t[i]);vv.push(p.V[i]);}
+  var traces=[
+    {x:[0,st.T],y:[st.K,st.K],xaxis:"x",yaxis:"y",mode:"lines",name:"strike K",line:{color:pu,dash:"dash",width:1.3},hoverinfo:"skip"},
+    {x:t,y:sl(p.S,k),xaxis:"x",yaxis:"y",mode:"lines",name:"stock S",line:{color:ink,width:1.4},hovertemplate:"S = %{y:.4f}<extra></extra>"},
+    {x:t,y:sl(p.A,k),xaxis:"x",yaxis:"y2",mode:"lines",name:"shares A = Δ",line:{color:cy,width:1.4,shape:"hv"},hovertemplate:"A = %{y:.4f}<extra></extra>"},
+    {x:t,y:sl(p.D,k),xaxis:"x",yaxis:"y3",mode:"lines",name:"cash D",line:{color:ink,width:1.4,shape:"hv"},hovertemplate:"D = %{y:.4f}<extra></extra>"},
+    {x:t,y:sl(p.Pi,k),xaxis:"x",yaxis:"y4",mode:"lines",name:"portfolio Π",line:{color:cy,width:2.4},hovertemplate:"Π = %{y:.4f}<extra></extra>"},
+    {x:tv,y:vv,xaxis:"x",yaxis:"y4",mode:"markers",name:"BS value V(S(t),t)",marker:{color:"rgba(0,0,0,0)",size:7,line:{color:pu,width:1.6}},hovertemplate:"V = %{y:.4f}<extra></extra>"}
+  ];
+  var ax=function(title,dom,rng){return {title:{text:title,standoff:6},domain:dom,range:rng,gridcolor:gr,zerolinecolor:mu,fixedrange:true};};
+  var both=Array.from(p.Pi).concat(Array.from(p.V));
+  var Sr=rangeOf(Array.from(p.S).concat([st.K]));
+  var Ar=st.type==="call"?[-0.05,1.05]:[-1.05,0.05];
+  var layout={
+    margin:{l:64,r:12,t:28,b:42},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:baseFont(),
+    showlegend:true,legend:{orientation:"h",x:0,y:1.04,yanchor:"bottom",font:{size:12}},hovermode:"x unified",
+    xaxis:{anchor:"y4",range:[0,st.T],title:{text:"time t (years)"},gridcolor:gr,fixedrange:true},
+    yaxis:ax("stock",[0.79,1],Sr), yaxis2:ax("shares A",[0.53,0.74],Ar),
+    yaxis3:ax("cash D",[0.27,0.48],rangeOf(p.D)), yaxis4:ax("value",[0,0.22],rangeOf(both)),
+    uirevision:"path"
+  };
+  Plotly.react("plot-path",traces,layout,cfg);
+  $("scrub-out").textContent="t = "+fmt(p.t[k],3)+" of "+st.T;
+}
+$("scrub").addEventListener("input",function(){stopPlay();upto=parseInt(this.value,10);renderPath();});
+var playRaf=null;
+function stopPlay(){playing=false;if(playRaf)cancelAnimationFrame(playRaf);playRaf=null;$("play").textContent="Play";}
+$("play").addEventListener("click",function(){
+  if(playing){stopPlay();return;}
+  if(!path) return;
+  playing=true; $("play").textContent="Pause";
+  if(upto>=path.N) upto=0;
+  var reduce=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var dur=reduce?0:6000, start=performance.now()-dur*upto/path.N;
+  function frame(now){
+    if(!playing) return;
+    var f=dur?Math.min(1,(now-start)/dur):1;
+    upto=Math.round(f*path.N); $("scrub").value=upto; renderPath();
+    if(f<1) playRaf=requestAnimationFrame(frame); else stopPlay();
+  }
+  playRaf=requestAnimationFrame(frame);
+});
+
+/* ---------- many paths ---------- */
+var job=0, lastMany=null;
+var BUDGET=6e6;
+function invalidateMany(){ job++; lastMany=null; $("status").textContent=""; $("cmp-wrap").hidden=true; }
+function runManyAsync(p,M,seed,onProgress,done){
+  var my=job, N=Math.max(1,Math.round(p.T/p.dt)), dt=p.T/N, g=rng(seed);
+  var b0=bs(p.isCall,p.S0,p.K,p.r,p.sigHedge,p.T);
+  var ST=new Float64Array(M),PT=new Float64Array(M),E=new Float64Array(M);
+  var drift=(p.mu-0.5*p.sigma*p.sigma)*dt,vol=p.sigma*Math.sqrt(dt),gr=1+p.r*dt,m=0;
+  var chunk=Math.max(1,Math.floor(150000/N));
+  function work(){
+    if(my!==job) return;
+    var end=Math.min(M,m+chunk);
+    for(;m<end;m++){
+      var S=p.S0,A=b0.D,D=b0.V-A*p.S0;
+      for(var i=0;i<N;i++){
+        S=S*Math.exp(drift+vol*g());
+        var An=bs(p.isCall,S,p.K,p.r,p.sigHedge,p.T-(i+1)*dt).D;
+        D=gr*D+(A-An)*S; A=An;
+      }
+      var pay=p.isCall?Math.max(S-p.K,0):Math.max(p.K-S,0);
+      ST[m]=S; PT[m]=A*S+D; E[m]=PT[m]-pay;
+    }
+    onProgress(m/M);
+    if(m<M) setTimeout(work,0); else done({ST:ST,PT:PT,E:E,V0:b0.V,N:N});
+  }
+  setTimeout(work,0);
+}
+function stats(E){var n=E.length,s=0,a=0,v=0,mn=Infinity;for(var i=0;i<n;i++){s+=E[i];a+=Math.abs(E[i]);if(E[i]<mn)mn=E[i];}
+  var m=s/n;for(var j=0;j<n;j++)v+=(E[j]-m)*(E[j]-m);return {mean:m,abs:a/n,std:Math.sqrt(v/n),min:mn};}
+function cappedM(M,dt){var N=Math.round(st.T/dt);return Math.max(20,Math.min(M,Math.floor(BUDGET/N)));}
+
+$("run").addEventListener("click",function(){
+  job++; var p=params(), Mreq=parseInt($("M").value,10), M=cappedM(Mreq,p.dt);
+  $("run").disabled=true; $("cmp").disabled=true;
+  runManyAsync(p,M,st.seed,function(f){$("status").textContent="Simulating… "+Math.round(100*f)+"%";},function(res){
+    $("run").disabled=false; $("cmp").disabled=false;
+    lastMany=res; lastMany.M=M;
+    $("status").textContent = M<Mreq ? "Done. Used "+M+" paths to keep this fast at this δt." : "Done.";
+    renderMany();
+  });
+});
+$("cmp").addEventListener("click",function(){
+  job++; var base=params(), Mreq=parseInt($("M").value,10), dts=[0.1,0.01,0.001], rows=[], idx=0;
+  var M=cappedM(Mreq,0.001);
+  $("run").disabled=true; $("cmp").disabled=true; $("cmp-wrap").hidden=true;
+  (function next(){
+    if(idx>=dts.length){
+      $("run").disabled=false; $("cmp").disabled=false;
+      var tb=$("cmp-table").querySelector("tbody"); tb.innerHTML="";
+      rows.forEach(function(r){var tr=document.createElement("tr");
+        [String(r.dt),String(r.N),fmt(r.s.abs,4),fmt(r.s.std,4),fmt(r.s.std/Math.sqrt(r.dt),3)].forEach(function(x){var td=document.createElement("td");td.textContent=x;tr.appendChild(td);});
+        tb.appendChild(tr);});
+      $("cmp-wrap").hidden=false;
+      $("status").textContent="Done ("+M+" paths each). Each step 10× smaller: error about √10 ≈ 3.2× smaller.";
+      return;
+    }
+    var p=Object.assign({},base,{dt:dts[idx]});
+    runManyAsync(p,M,st.seed,function(f){$("status").textContent="δt = "+dts[idx]+": "+Math.round(100*f)+"%";},function(res){
+      rows.push({dt:dts[idx],N:res.N,s:stats(res.E)}); idx++; next();
+    });
+  })();
+});
+function renderMany(){
+  var cy=css("--cyan"),pu=css("--put"),gr=css("--grid"),mu=css("--muted");
+  if(!lastMany){
+    ["m-M","m-V0","m-mean","m-abs","m-std","m-min"].forEach(function(id){$(id).textContent="–";});
+    var empty={margin:{l:50,r:12,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:baseFont(),
+      xaxis:{visible:false},yaxis:{visible:false},
+      annotations:[{text:"Press “Run simulation” to hedge many paths.",showarrow:false,xref:"paper",yref:"paper",x:0.5,y:0.5,font:{color:mu,size:14}}]};
+    Plotly.react("plot-scatter",[],empty,cfg); Plotly.react("plot-hist",[],Object.assign({},empty,{annotations:[]}),cfg); return;
+  }
+  var r=lastMany,s=stats(r.E),d=dec()+2;
+  $("m-M").textContent=r.M; $("m-V0").textContent=fmt(r.V0,d); $("m-mean").textContent=(s.mean>=0?"+":"")+fmt(s.mean,d);
+  $("m-abs").textContent=fmt(s.abs,d); $("m-std").textContent=fmt(s.std,d); $("m-min").textContent=fmt(s.min,d);
+  var smax=0; for(var i=0;i<r.ST.length;i++) if(r.ST[i]>smax) smax=r.ST[i];
+  smax=Math.max(smax,st.K*1.5); var xs=[],ys=[];
+  for(var j=0;j<=200;j++){var x=smax*j/200;xs.push(x);ys.push(st.type==="call"?Math.max(x-st.K,0):Math.max(st.K-x,0));}
+  Plotly.react("plot-scatter",[
+    {x:Array.from(r.ST),y:Array.from(r.PT),mode:"markers",type:"scattergl",name:"hedge portfolio Π(T)",marker:{color:cy,size:4,opacity:0.65},hovertemplate:"S_T = %{x:.3f}<br>Π_T = %{y:.3f}<extra></extra>"},
+    {x:xs,y:ys,mode:"lines",name:"payoff",line:{color:pu,width:2,dash:"dash"},hoverinfo:"skip"}],
+    {margin:{l:56,r:12,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:baseFont(),
+     title:{text:"Final portfolio against payoff",font:{size:14}},
+     legend:{x:st.type==="call"?0.02:0.55,y:0.98},xaxis:{title:{text:"stock price at maturity S_T"},gridcolor:gr,zerolinecolor:mu},
+     yaxis:{title:{text:"value at T"},gridcolor:gr,zerolinecolor:mu}},cfg);
+  Plotly.react("plot-hist",[{x:Array.from(r.E),type:"histogram",nbinsx:60,marker:{color:cy,line:{color:css("--bg"),width:0.5}},hovertemplate:"error %{x}<br>%{y} paths<extra></extra>"}],
+    {margin:{l:56,r:12,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:baseFont(),
+     title:{text:"Hedging error Π(T) − payoff",font:{size:14}},bargap:0.02,
+     shapes:[{type:"line",x0:0,x1:0,yref:"paper",y0:0,y1:1,line:{color:pu,width:1.5,dash:"dot"}}],
+     xaxis:{title:{text:"hedging error"},gridcolor:gr,zerolinecolor:mu},yaxis:{title:{text:"number of paths"},gridcolor:gr}},cfg);
+}
+
+/* ---------- render loop ---------- */
+var pend=false,resize=false;
+function scheduleRender(rs){if(rs)resize=true;if(pend)return;pend=true;requestAnimationFrame(render);}
+function render(){
+  pend=false;
+  if(typeof Plotly==="undefined"){$("plot-path").textContent="The plotting library did not load. Check your internet connection and reload the page.";return;}
+  if(!playing) computePath();
+  renderReadout();
+  if(view()==="path") renderPath(); else renderMany();
+  if(resize){resize=false;(view()==="path"?["plot-path"]:["plot-scatter","plot-hist"]).forEach(function(id){try{Plotly.Plots.resize(id);}catch(e){}});}
+}
+var mq=window.matchMedia("(prefers-color-scheme: dark)");
+if(mq.addEventListener) mq.addEventListener("change",function(){scheduleRender();});
+syncInputs(); applyView();
+})();
+</script>
+</body></html>
