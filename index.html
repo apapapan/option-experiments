@@ -58,6 +58,9 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
 .btn{font:inherit;font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer}
 .btn.primary{background:var(--cyan);color:var(--bg)}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.btn[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.bounds-note{background:var(--panel);border-left:4px solid var(--muted);padding:8px 12px;margin:8px 0 0;font-size:.9rem;max-width:78ch}
+.bounds-note p{margin:0 0 4px}
 :focus-visible{outline:2px solid var(--focus);outline-offset:2px}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
 .tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
@@ -74,8 +77,6 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
 .plots3d .plot{height:440px}
 .refs{font-size:.85rem;color:var(--muted);margin:2px 0 0}
 .note{font-size:.88rem;color:var(--muted);max-width:75ch;margin:10px 0 0}
-.formula{font-size:.9rem;color:var(--muted);margin-top:16px;border-top:1px solid var(--rule);padding-top:12px}
-.formula p{margin:0 0 6px}
 [hidden]{display:none !important}
 @media (max-width:900px){
   .app{grid-template-columns:8px 1fr}
@@ -103,6 +104,9 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
         <button type="button" data-type="call" aria-pressed="true">Call</button>
         <button type="button" data-type="put" aria-pressed="false">Put</button>
         <button type="button" data-type="both" aria-pressed="false">Both</button>
+      </div>
+      <div class="btns" style="margin-top:10px">
+        <button type="button" class="btn" id="bounds" aria-pressed="false">Show no-arbitrage bounds</button>
       </div>
     </fieldset>
 
@@ -154,11 +158,6 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
       <p class="refs" id="refs-info">Keep a set of curves, then change a parameter to compare.</p>
     </fieldset>
 
-    <div class="formula">
-      <p><span class="m">C</span> = <span class="m">S</span> Φ(<span class="m">d</span>₁) − <span class="m">K e</span><sup>−<span class="m">rτ</span></sup> Φ(<span class="m">d</span>₂), &nbsp; <span class="m">P</span> = <span class="m">K e</span><sup>−<span class="m">rτ</span></sup> Φ(−<span class="m">d</span>₂) − <span class="m">S</span> Φ(−<span class="m">d</span>₁)</p>
-      <p><span class="m">d</span>₁ = [log(<span class="m">S/K</span>) + (<span class="m">r</span> + ½<span class="m">σ</span>²)<span class="m">τ</span>] / (<span class="m">σ</span>√<span class="m">τ</span>), &nbsp; <span class="m">d</span>₂ = <span class="m">d</span>₁ − <span class="m">σ</span>√<span class="m">τ</span></p>
-      <p>Δ<sub>C</sub> = Φ(<span class="m">d</span>₁), &nbsp; Δ<sub>P</sub> = Φ(<span class="m">d</span>₁) − 1</p>
-    </div>
   </aside>
 
   <main>
@@ -176,6 +175,11 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
 
     <section id="view-curves" aria-label="Price and delta as functions of the spot price">
       <div id="plot-price" class="plot"></div>
+      <div class="bounds-note" id="bounds-note" hidden>
+        <p><strong>No-arbitrage bounds</strong> (shaded), valid in every arbitrage-free model, not only Black–Scholes:</p>
+        <p>Call: &nbsp;max(<span class="m">S</span> − <span class="m">K e</span><sup>−<span class="m">rτ</span></sup>, 0) ≤ <span class="m">C</span> ≤ <span class="m">S</span> &nbsp;&nbsp;&nbsp; Put: &nbsp;max(<span class="m">K e</span><sup>−<span class="m">rτ</span></sup> − <span class="m">S</span>, 0) ≤ <span class="m">P</span> ≤ <span class="m">K e</span><sup>−<span class="m">rτ</span></sup></p>
+        <p id="bounds-check"></p>
+      </div>
       <div id="plot-delta" class="plot"></div>
       <p class="note">Solid lines: Black–Scholes value and delta. Dashed: payoff at maturity (and the delta of the payoff). Dotted vertical line: strike <span class="m">K</span>; dot: the readout spot. The axes stay fixed so you can see how each parameter moves the curves.</p>
     </section>
@@ -225,10 +229,14 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
   /* ---------- State ---------- */
   var DEFAULTS={sigma:25,r:3,K:105,T:0.5,S0:100};
   var state=Object.assign({type:"call",stype:"call"},DEFAULTS);
-  var refs=[]; var MAXREFS=4;
+  var refs=[]; var MAXREFS=4; var showBounds=false;
   var SMIN=1, SMAX=200, NPTS=400;
   var grid=[]; for(var i=0;i<NPTS;i++) grid.push(SMIN+(SMAX-SMIN)*i/(NPTS-1));
 
+  function hexA(c,a){
+    var m=/^#([0-9a-f]{6})$/i.exec(c); if(!m) return c;
+    var n=parseInt(m[1],16); return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+  }
   function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
   function fmt(x,d){ return (x===undefined||isNaN(x))?"–":x.toFixed(d); }
   function paramLabel(p){ return "σ="+p.sigma+"%, K="+p.K+", τ="+p.T+", r="+p.r+"%"; }
@@ -272,6 +280,13 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
   }
   document.querySelectorAll("[data-stype]").forEach(function(b){
     b.addEventListener("click",function(){ setStype(b.dataset.stype); schedule(); });
+  });
+  document.getElementById("bounds").addEventListener("click",function(){
+    showBounds=!showBounds;
+    this.setAttribute("aria-pressed",String(showBounds));
+    this.textContent = showBounds ? "Hide no-arbitrage bounds" : "Show no-arbitrage bounds";
+    document.getElementById("bounds-note").hidden=!showBounds;
+    schedule();
   });
   document.getElementById("pin").addEventListener("click",function(){
     if(refs.length>=MAXREFS) refs.shift();
@@ -327,6 +342,19 @@ legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
     var c=curves(state), cy=css("--cyan"), pu=css("--put"), showC=state.type!=="put", showP=state.type!=="call";
     var r=state.r/100, s=state.sigma/100, at=bs(state.S0,state.K,r,s,state.T);
     var pt=[], dt=[];
+    if(showBounds){
+      var disc=state.K*Math.exp(-r*state.T);
+      var band=function(lo,hi,col,nm){
+        pt.push({x:grid,y:lo,mode:"lines",name:nm,legendgroup:nm,showlegend:false,line:{color:col,width:1},opacity:0.7,hoverinfo:"skip"});
+        pt.push({x:grid,y:hi,mode:"lines",name:nm,legendgroup:nm,fill:"tonexty",fillcolor:hexA(col,0.14),line:{color:col,width:1},opacity:0.7,hoverinfo:"skip"});
+      };
+      if(showC) band(grid.map(function(S){return Math.max(S-disc,0);}), grid.slice(), cy, "call bounds");
+      if(showP) band(grid.map(function(S){return Math.max(disc-S,0);}), grid.map(function(){return disc;}), pu, "put bounds");
+      var chk=[];
+      if(showC) chk.push("C = "+at.C.toFixed(4)+" lies in ["+Math.max(state.S0-disc,0).toFixed(4)+", "+state.S0.toFixed(4)+"]");
+      if(showP) chk.push("P = "+at.P.toFixed(4)+" lies in ["+Math.max(disc-state.S0,0).toFixed(4)+", "+disc.toFixed(4)+"]");
+      document.getElementById("bounds-check").textContent="At S = "+state.S0+": "+chk.join("; ")+".";
+    }
     refs.forEach(function(ref,j){
       var nm="kept: "+paramLabel(ref.p);
       if(showC){
