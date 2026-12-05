@@ -1,0 +1,460 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Black–Scholes pricer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#ffffff; --ink:#1d2430; --muted:#5b6675; --rule:#d6e6f3; --panel:#eef6fd;
+  --cyan:#0076C2; --put:#C8641E; --payoff:#8a96a6; --bar:#0076C2; --focus:#0076C2;
+  --grid:#e7edf3;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+    --cyan:#4db2ff; --put:#f09a5a; --payoff:#7d8b9b; --bar:#0076C2; --focus:#4db2ff;
+    --grid:#1f3042; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+  --cyan:#4db2ff; --put:#f09a5a; --payoff:#7d8b9b; --bar:#0076C2; --focus:#4db2ff;
+  --grid:#1f3042; color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Source Sans 3","Source Sans Pro","Segoe UI",Helvetica,Arial,sans-serif;
+  font-size:16px;line-height:1.45}
+.m{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-style:italic}
+.app{display:grid;grid-template-columns:14px minmax(280px,330px) 1fr;min-height:100vh}
+.bar{background:var(--bar)}
+aside{border-right:1px solid var(--rule);padding:22px 22px 28px;background:var(--bg)}
+main{padding:22px 26px 32px;min-width:0}
+h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:1.55rem;line-height:1.2;margin:0 0 4px;color:var(--cyan)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem;max-width:60ch}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
+.seg{display:flex;border:1px solid var(--cyan);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--cyan);font:inherit;font-weight:600;padding:6px 8px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--cyan)}
+.seg button[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.param{margin-bottom:14px}
+.param label{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.95rem}
+.param label .name{font-weight:600}
+.param input[type=number]{width:5.6em;font:inherit;font-size:.92rem;padding:2px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink);text-align:right}
+.param input[type=range]{width:100%;accent-color:var(--cyan);margin:6px 0 0}
+.hint{font-size:.82rem;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer}
+.btn.primary{background:var(--cyan);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.bounds-note{background:var(--panel);border-left:4px solid var(--muted);padding:8px 12px;margin:8px 0 0;font-size:.9rem;max-width:78ch}
+.bounds-note p{margin:0 0 4px}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
+.tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--cyan);border-bottom-color:var(--cyan)}
+.readout{background:var(--panel);border-left:4px solid var(--cyan);padding:10px 14px;margin:0 0 14px;overflow-x:auto}
+.readout table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout th,.readout td{padding:2px 14px 2px 0;text-align:left;font-weight:400}
+.readout th{color:var(--muted);font-size:.85rem}
+.readout td{font-size:1.02rem}
+.readout .c{color:var(--cyan);font-weight:600}
+.readout .p{color:var(--put);font-weight:600}
+.plot{width:100%;height:340px}
+.plots3d{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.plots3d .plot{height:440px}
+.refs{font-size:.85rem;color:var(--muted);margin:2px 0 0}
+.note{font-size:.88rem;color:var(--muted);max-width:75ch;margin:10px 0 0}
+[hidden]{display:none !important}
+@media (max-width:900px){
+  .app{grid-template-columns:8px 1fr}
+  aside{grid-column:2;border-right:0;border-bottom:1px solid var(--rule)}
+  main{grid-column:2;padding:18px 14px 28px}
+  .bar{grid-row:1 / span 2}
+  .plots3d{grid-template-columns:1fr}
+  .plot{height:300px}
+  .plots3d .plot{height:360px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none !important}}
+.home{display:inline-block;font-size:.9rem;font-weight:600;color:var(--cyan);text-decoration:none;margin-bottom:10px}
+.home:hover{text-decoration:underline}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar" aria-hidden="true"></div>
+
+  <aside aria-label="Model parameters">
+    <a class="home" id="home" href="./" hidden>← All experiments</a>
+    <h1>Black–Scholes pricer</h1>
+    <p class="sub">Prices and deltas of European options. Move a slider and watch the curves react.</p>
+
+    <fieldset>
+      <legend>Option</legend>
+      <div class="seg" role="group" aria-label="Option type">
+        <button type="button" data-type="call" aria-pressed="true">Call</button>
+        <button type="button" data-type="put" aria-pressed="false">Put</button>
+        <button type="button" data-type="both" aria-pressed="false">Both</button>
+      </div>
+      <div class="btns" style="margin-top:10px">
+        <button type="button" class="btn" id="bounds" aria-pressed="false">Show no-arbitrage bounds</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Model parameters</legend>
+      <div class="param">
+        <label for="sigma-n"><span><span class="name">Volatility</span> <span class="m">σ</span> (%)</span>
+          <input id="sigma-n" type="number" min="1" max="100" step="1"></label>
+        <input id="sigma" type="range" min="1" max="100" step="1" aria-label="Volatility in percent">
+      </div>
+      <div class="param">
+        <label for="r-n"><span><span class="name">Interest rate</span> <span class="m">r</span> (%)</span>
+          <input id="r-n" type="number" min="-2" max="15" step="0.5"></label>
+        <input id="r" type="range" min="-2" max="15" step="0.5" aria-label="Interest rate in percent">
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Contract</legend>
+      <div class="param">
+        <label for="K-n"><span><span class="name">Strike</span> <span class="m">K</span></span>
+          <input id="K-n" type="number" min="40" max="160" step="1"></label>
+        <input id="K" type="range" min="40" max="160" step="1" aria-label="Strike">
+      </div>
+      <div class="param">
+        <label for="T-n"><span><span class="name">Time to maturity</span> <span class="m">T − t</span> (years)</span>
+          <input id="T-n" type="number" min="0" max="3" step="0.01"></label>
+        <input id="T" type="range" min="0" max="3" step="0.01" aria-label="Time to maturity in years">
+        <div class="hint">At 0 the price equals the payoff.</div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Spot price for the readout</legend>
+      <div class="param">
+        <label for="S0-n"><span><span class="name">Spot</span> <span class="m">S</span></span>
+          <input id="S0-n" type="number" min="20" max="180" step="1"></label>
+        <input id="S0" type="range" min="20" max="180" step="1" aria-label="Spot price">
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Compare</legend>
+      <div class="btns">
+        <button type="button" class="btn primary" id="pin">Keep these curves</button>
+        <button type="button" class="btn" id="clear" disabled>Clear kept curves</button>
+        <button type="button" class="btn" id="reset">Reset to lecture example</button>
+      </div>
+      <p class="refs" id="refs-info">Keep a set of curves, then change a parameter to compare.</p>
+    </fieldset>
+
+  </aside>
+
+  <main>
+    <nav class="tabs" aria-label="Views">
+      <a href="#curves" data-view="curves">Curves in <span class="m">S</span></a>
+      <a href="#surfaces" data-view="surfaces">Surfaces in <span class="m">S</span> and <span class="m">t</span></a>
+    </nav>
+
+    <div class="readout" aria-live="polite">
+      <table>
+        <thead><tr><th>at <span class="m">S</span> = <span id="o-S"></span></th><th><span class="m">d</span>₁</th><th><span class="m">d</span>₂</th><th>Φ(<span class="m">d</span>₁)</th><th>Φ(<span class="m">d</span>₂)</th><th>Call <span class="m">C</span></th><th>Put <span class="m">P</span></th><th>Δ<sub>C</sub></th><th>Δ<sub>P</sub></th></tr></thead>
+        <tbody><tr><td></td><td id="o-d1"></td><td id="o-d2"></td><td id="o-N1"></td><td id="o-N2"></td><td class="c" id="o-C"></td><td class="p" id="o-P"></td><td class="c" id="o-DC"></td><td class="p" id="o-DP"></td></tr></tbody>
+      </table>
+    </div>
+
+    <section id="view-curves" aria-label="Price and delta as functions of the spot price">
+      <div id="plot-price" class="plot"></div>
+      <div class="bounds-note" id="bounds-note" hidden>
+        <p><strong>No-arbitrage bounds</strong> (shaded), valid in every arbitrage-free model, not only Black–Scholes:</p>
+        <p>Call: &nbsp;max(<span class="m">S</span> − <span class="m">K e</span><sup>−<span class="m">rτ</span></sup>, 0) ≤ <span class="m">C</span> ≤ <span class="m">S</span> &nbsp;&nbsp;&nbsp; Put: &nbsp;max(<span class="m">K e</span><sup>−<span class="m">rτ</span></sup> − <span class="m">S</span>, 0) ≤ <span class="m">P</span> ≤ <span class="m">K e</span><sup>−<span class="m">rτ</span></sup></p>
+        <p id="bounds-check"></p>
+      </div>
+      <div id="plot-delta" class="plot"></div>
+      <p class="note">Solid lines: Black–Scholes value and delta. Dashed: payoff at maturity (and the delta of the payoff). Dotted vertical line: strike <span class="m">K</span>; dot: the readout spot. The axes stay fixed so you can see how each parameter moves the curves.</p>
+    </section>
+
+    <section id="view-surfaces" aria-label="Price and delta as functions of spot price and time" hidden>
+      <div class="seg" role="group" aria-label="Surface option type" style="max-width:220px;margin-bottom:10px">
+        <button type="button" data-stype="call" aria-pressed="true">Call</button>
+        <button type="button" data-stype="put" aria-pressed="false">Put</button>
+      </div>
+      <div class="plots3d">
+        <div id="surf-price" class="plot"></div>
+        <div id="surf-delta" class="plot"></div>
+      </div>
+      <p class="note">Time runs from <span class="m">t</span> = 0 to maturity <span class="m">T</span> (here <span class="m">T</span> is the time to maturity chosen on the left). Close to <span class="m">T</span> the price approaches the payoff and the delta becomes a step at <span class="m">S</span> = <span class="m">K</span>. Drag to rotate.</p>
+    </section>
+  </main>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  /* ---------- Normal distribution function ---------- */
+  // erfc with relative error < 1.2e-7 (Numerical Recipes, erfcc)
+  function erfc(x){
+    var z=Math.abs(x), t=1/(1+0.5*z);
+    var a=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+
+      t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));
+    return x>=0?a:2-a;
+  }
+  function Phi(x){ return 0.5*erfc(-x/Math.SQRT2); }
+
+  /* ---------- Black–Scholes ---------- */
+  function bs(S,K,r,sig,tau){
+    if(tau<=1e-10 || S<=0){
+      var C=Math.max(S-K,0), P=Math.max(K-S,0);
+      var dc = S>K?1:(S<K?0:0.5);
+      return {C:C,P:P,DC:dc,DP:dc-1,d1:NaN,d2:NaN,N1:NaN,N2:NaN};
+    }
+    var sq=sig*Math.sqrt(tau);
+    var d1=(Math.log(S/K)+(r+0.5*sig*sig)*tau)/sq, d2=d1-sq;
+    var N1=Phi(d1), N2=Phi(d2), disc=K*Math.exp(-r*tau);
+    var C=S*N1-disc*N2;
+    var P=disc*Phi(-d2)-S*Phi(-d1);
+    return {C:C,P:P,DC:N1,DP:N1-1,d1:d1,d2:d2,N1:N1,N2:N2};
+  }
+
+  /* ---------- State ---------- */
+  var DEFAULTS={sigma:25,r:3,K:105,T:0.5,S0:100};
+  var state=Object.assign({type:"call",stype:"call"},DEFAULTS);
+  var refs=[]; var MAXREFS=4; var showBounds=false;
+  var SMIN=1, SMAX=200, NPTS=400;
+  var grid=[]; for(var i=0;i<NPTS;i++) grid.push(SMIN+(SMAX-SMIN)*i/(NPTS-1));
+
+  function hexA(c,a){
+    var m=/^#([0-9a-f]{6})$/i.exec(c); if(!m) return c;
+    var n=parseInt(m[1],16); return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+  }
+  function css(name){ return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function fmt(x,d){ return (x===undefined||isNaN(x))?"–":x.toFixed(d); }
+  function paramLabel(p){ return "σ="+p.sigma+"%, K="+p.K+", τ="+p.T+", r="+p.r+"%"; }
+
+  function curves(p){
+    var r=p.r/100, s=p.sigma/100, out={C:[],P:[],DC:[],DP:[]};
+    for(var i=0;i<grid.length;i++){
+      var v=bs(grid[i],p.K,r,s,p.T);
+      out.C.push(v.C); out.P.push(v.P); out.DC.push(v.DC); out.DP.push(v.DP);
+    }
+    return out;
+  }
+
+  /* ---------- Controls ---------- */
+  ["sigma","r","K","T","S0"].forEach(function(id){
+    var sl=document.getElementById(id), nb=document.getElementById(id+"-n");
+    sl.value=state[id]; nb.value=state[id];
+    sl.addEventListener("input",function(){ state[id]=parseFloat(sl.value); nb.value=sl.value; schedule(); });
+    nb.addEventListener("change",function(){
+      var v=parseFloat(nb.value), lo=parseFloat(nb.min), hi=parseFloat(nb.max);
+      if(isNaN(v)) v=state[id];
+      v=Math.min(hi,Math.max(lo,v)); nb.value=v; sl.value=v; state[id]=v; schedule();
+    });
+  });
+  function syncInputs(){
+    ["sigma","r","K","T","S0"].forEach(function(id){
+      document.getElementById(id).value=state[id]; document.getElementById(id+"-n").value=state[id];
+    });
+  }
+  document.querySelectorAll("[data-type]").forEach(function(b){
+    b.addEventListener("click",function(){
+      state.type=b.dataset.type;
+      document.querySelectorAll("[data-type]").forEach(function(x){ x.setAttribute("aria-pressed",String(x===b)); });
+      if(state.type!=="both"){ setStype(state.type); }
+      schedule();
+    });
+  });
+  function setStype(t){
+    state.stype=t;
+    document.querySelectorAll("[data-stype]").forEach(function(x){ x.setAttribute("aria-pressed",String(x.dataset.stype===t)); });
+  }
+  document.querySelectorAll("[data-stype]").forEach(function(b){
+    b.addEventListener("click",function(){ setStype(b.dataset.stype); schedule(); });
+  });
+  document.getElementById("bounds").addEventListener("click",function(){
+    showBounds=!showBounds;
+    this.setAttribute("aria-pressed",String(showBounds));
+    this.textContent = showBounds ? "Hide no-arbitrage bounds" : "Show no-arbitrage bounds";
+    document.getElementById("bounds-note").hidden=!showBounds;
+    schedule();
+  });
+  document.getElementById("pin").addEventListener("click",function(){
+    if(refs.length>=MAXREFS) refs.shift();
+    refs.push({p:{sigma:state.sigma,r:state.r,K:state.K,T:state.T}, c:curves(state)});
+    updateRefsInfo(); schedule();
+  });
+  document.getElementById("clear").addEventListener("click",function(){ refs=[]; updateRefsInfo(); schedule(); });
+  document.getElementById("reset").addEventListener("click",function(){
+    Object.assign(state,DEFAULTS); syncInputs(); schedule();
+  });
+  function updateRefsInfo(){
+    var el=document.getElementById("refs-info");
+    document.getElementById("clear").disabled=refs.length===0;
+    el.textContent = refs.length===0
+      ? "Keep a set of curves, then change a parameter to compare."
+      : "Kept ("+refs.length+"/"+MAXREFS+"): "+refs.map(function(x){return paramLabel(x.p);}).join("; ")+".";
+  }
+
+  /* ---------- Views (hash routing) ---------- */
+  function currentView(){ return location.hash==="#surfaces"?"surfaces":"curves"; }
+  function applyView(){
+    var v=currentView();
+    document.getElementById("view-curves").hidden = v!=="curves";
+    document.getElementById("view-surfaces").hidden = v!=="surfaces";
+    document.querySelectorAll(".tabs a").forEach(function(a){
+      if(a.dataset.view===v) a.setAttribute("aria-current","page"); else a.removeAttribute("aria-current");
+    });
+    schedule(true);
+  }
+  window.addEventListener("hashchange",applyView);
+
+  /* ---------- Rendering ---------- */
+  var pending=false, forceResize=false;
+  function schedule(resize){ if(resize) forceResize=true; if(pending) return; pending=true; requestAnimationFrame(render); }
+
+  function baseLayout(ytitle,yrange){
+    var ink=css("--ink"), grid=css("--grid"), muted=css("--muted");
+    return {
+      margin:{l:58,r:14,t:10,b:44}, paper_bgcolor:"rgba(0,0,0,0)", plot_bgcolor:"rgba(0,0,0,0)",
+      font:{family:"Source Sans 3, Segoe UI, Helvetica, Arial, sans-serif",size:13,color:ink},
+      xaxis:{title:{text:"spot price S"},range:[0,SMAX],gridcolor:grid,zerolinecolor:muted,fixedrange:true},
+      yaxis:{title:{text:ytitle},range:yrange,gridcolor:grid,zerolinecolor:muted,fixedrange:true},
+      legend:{orientation:"h",y:1.02,yanchor:"bottom",x:0,font:{size:12}},
+      showlegend:true, hovermode:"x unified"
+    };
+  }
+  function vlines(){
+    return [{type:"line",x0:state.K,x1:state.K,yref:"paper",y0:0,y1:1,line:{color:css("--muted"),width:1,dash:"dot"}}];
+  }
+  var cfg={displayModeBar:false,responsive:true};
+
+  function renderCurves(){
+    var c=curves(state), cy=css("--cyan"), pu=css("--put"), showC=state.type!=="put", showP=state.type!=="call";
+    var r=state.r/100, s=state.sigma/100, at=bs(state.S0,state.K,r,s,state.T);
+    var pt=[], dt=[];
+    if(showBounds){
+      var disc=state.K*Math.exp(-r*state.T);
+      var band=function(lo,hi,col,nm){
+        pt.push({x:grid,y:lo,mode:"lines",name:nm,legendgroup:nm,showlegend:false,line:{color:col,width:1},opacity:0.7,hoverinfo:"skip"});
+        pt.push({x:grid,y:hi,mode:"lines",name:nm,legendgroup:nm,fill:"tonexty",fillcolor:hexA(col,0.14),line:{color:col,width:1},opacity:0.7,hoverinfo:"skip"});
+      };
+      if(showC) band(grid.map(function(S){return Math.max(S-disc,0);}), grid.slice(), cy, "call bounds");
+      if(showP) band(grid.map(function(S){return Math.max(disc-S,0);}), grid.map(function(){return disc;}), pu, "put bounds");
+      var chk=[];
+      if(showC) chk.push("C = "+at.C.toFixed(4)+" lies in ["+Math.max(state.S0-disc,0).toFixed(4)+", "+state.S0.toFixed(4)+"]");
+      if(showP) chk.push("P = "+at.P.toFixed(4)+" lies in ["+Math.max(disc-state.S0,0).toFixed(4)+", "+disc.toFixed(4)+"]");
+      document.getElementById("bounds-check").textContent="At S = "+state.S0+": "+chk.join("; ")+".";
+    }
+    refs.forEach(function(ref,j){
+      var nm="kept: "+paramLabel(ref.p);
+      if(showC){
+        pt.push({x:grid,y:ref.c.C,mode:"lines",name:nm,legendgroup:"ref"+j,line:{color:cy,width:1.5,dash:"dot"},opacity:0.55,hoverinfo:"skip"});
+        dt.push({x:grid,y:ref.c.DC,mode:"lines",name:nm,legendgroup:"ref"+j,showlegend:false,line:{color:cy,width:1.5,dash:"dot"},opacity:0.55,hoverinfo:"skip"});
+      }
+      if(showP){
+        pt.push({x:grid,y:ref.c.P,mode:"lines",name:nm,legendgroup:"ref"+j,showlegend:!showC,line:{color:pu,width:1.5,dash:"dot"},opacity:0.55,hoverinfo:"skip"});
+        dt.push({x:grid,y:ref.c.DP,mode:"lines",name:nm,legendgroup:"ref"+j,showlegend:false,line:{color:pu,width:1.5,dash:"dot"},opacity:0.55,hoverinfo:"skip"});
+      }
+    });
+    var payC=grid.map(function(S){return Math.max(S-state.K,0);}), payP=grid.map(function(S){return Math.max(state.K-S,0);});
+    var dpC=grid.map(function(S){return S>state.K?1:0;}), dpP=grid.map(function(S){return S<state.K?-1:0;});
+    if(showC){
+      pt.push({x:grid,y:payC,mode:"lines",name:"call payoff",line:{color:cy,width:1.2,dash:"dash"},opacity:0.6,hoverinfo:"skip"});
+      pt.push({x:grid,y:c.C,mode:"lines",name:"call C",line:{color:cy,width:3},hovertemplate:"C = %{y:.4f}<extra></extra>"});
+      pt.push({x:[state.S0],y:[at.C],mode:"markers",showlegend:false,marker:{color:cy,size:10,line:{color:css("--bg"),width:2}},hoverinfo:"skip"});
+      dt.push({x:grid,y:dpC,mode:"lines",name:"call delta at maturity",showlegend:false,line:{color:cy,width:1.2,dash:"dash",shape:"hv"},opacity:0.6,hoverinfo:"skip"});
+      dt.push({x:grid,y:c.DC,mode:"lines",name:"call Δ",line:{color:cy,width:3},hovertemplate:"Δ_C = %{y:.4f}<extra></extra>"});
+      dt.push({x:[state.S0],y:[at.DC],mode:"markers",showlegend:false,marker:{color:cy,size:10,line:{color:css("--bg"),width:2}},hoverinfo:"skip"});
+    }
+    if(showP){
+      pt.push({x:grid,y:payP,mode:"lines",name:"put payoff",line:{color:pu,width:1.2,dash:"dash"},opacity:0.6,hoverinfo:"skip"});
+      pt.push({x:grid,y:c.P,mode:"lines",name:"put P",line:{color:pu,width:3},hovertemplate:"P = %{y:.4f}<extra></extra>"});
+      pt.push({x:[state.S0],y:[at.P],mode:"markers",showlegend:false,marker:{color:pu,size:10,line:{color:css("--bg"),width:2}},hoverinfo:"skip"});
+      dt.push({x:grid,y:dpP,mode:"lines",name:"put delta at maturity",showlegend:false,line:{color:pu,width:1.2,dash:"dash",shape:"hv"},opacity:0.6,hoverinfo:"skip"});
+      dt.push({x:grid,y:c.DP,mode:"lines",name:"put Δ",line:{color:pu,width:3},hovertemplate:"Δ_P = %{y:.4f}<extra></extra>"});
+      dt.push({x:[state.S0],y:[at.DP],mode:"markers",showlegend:false,marker:{color:pu,size:10,line:{color:css("--bg"),width:2}},hoverinfo:"skip"});
+    }
+    var lp=baseLayout("option price",[0,Math.max(100,state.K)]); lp.shapes=vlines();
+    var ymin = showP?-1.05:-0.05, ymax= showC?1.05:0.05;
+    var ld=baseLayout("delta",[ymin,ymax]); ld.shapes=vlines(); ld.showlegend=true;
+    Plotly.react("plot-price",pt,lp,cfg);
+    Plotly.react("plot-delta",dt,ld,cfg);
+  }
+
+  function renderSurfaces(){
+    var r=state.r/100, s=state.sigma/100, T=Math.max(state.T,0.02), isC=state.stype==="call";
+    var Ss=[], ts=[], Z=[], D=[];
+    for(var i=0;i<70;i++) Ss.push(SMIN+(SMAX-SMIN)*i/69);
+    for(var j=0;j<45;j++) ts.push(T*j/44);
+    for(var j2=0;j2<ts.length;j2++){
+      var zr=[], dr=[];
+      for(var i2=0;i2<Ss.length;i2++){
+        var v=bs(Ss[i2],state.K,r,s,T-ts[j2]);
+        zr.push(isC?v.C:v.P); dr.push(isC?v.DC:v.DP);
+      }
+      Z.push(zr); D.push(dr);
+    }
+    var ink=css("--ink"), grid=css("--grid");
+    function lay(title,ztitle){
+      return {margin:{l:0,r:0,t:34,b:0},paper_bgcolor:"rgba(0,0,0,0)",
+        title:{text:title,font:{size:15}},
+        font:{family:"Source Sans 3, Segoe UI, Helvetica, Arial, sans-serif",size:12,color:ink},
+        scene:{xaxis:{title:{text:"S"},gridcolor:grid},yaxis:{title:{text:"t"},gridcolor:grid},zaxis:{title:{text:ztitle},gridcolor:grid},
+          camera:{eye:{x:-1.6,y:-1.5,z:0.8}},aspectmode:"manual",aspectratio:{x:1.2,y:1,z:0.7}},
+        uirevision:"keep"};
+    }
+    var cs = isC
+      ? [[0,"#0b2b4a"],[0.5,"#0076C2"],[1,"#9fd4f5"]]
+      : [[0,"#4a2208"],[0.5,"#C8641E"],[1,"#f7d2b0"]];
+    var hz = isC?"S=%{x:.1f}<br>t=%{y:.2f}<br>C=%{z:.3f}<extra></extra>":"S=%{x:.1f}<br>t=%{y:.2f}<br>P=%{z:.3f}<extra></extra>";
+    var hd = isC?"S=%{x:.1f}<br>t=%{y:.2f}<br>Δ=%{z:.3f}<extra></extra>":"S=%{x:.1f}<br>t=%{y:.2f}<br>Δ=%{z:.3f}<extra></extra>";
+    Plotly.react("surf-price",[{type:"surface",x:Ss,y:ts,z:Z,colorscale:cs,showscale:false,hovertemplate:hz}],
+      lay(isC?"Call price C(S,t)":"Put price P(S,t)",isC?"C":"P"),cfg);
+    Plotly.react("surf-delta",[{type:"surface",x:Ss,y:ts,z:D,colorscale:cs,showscale:false,hovertemplate:hd}],
+      lay(isC?"Call delta Φ(d₁)":"Put delta Φ(d₁) − 1","Δ"),cfg);
+  }
+
+  function renderReadout(){
+    var v=bs(state.S0,state.K,state.r/100,state.sigma/100,state.T);
+    var set=function(id,t){document.getElementById(id).textContent=t;};
+    set("o-S",state.S0); set("o-d1",fmt(v.d1,4)); set("o-d2",fmt(v.d2,4));
+    set("o-N1",fmt(v.N1,4)); set("o-N2",fmt(v.N2,4));
+    set("o-C",fmt(v.C,4)); set("o-P",fmt(v.P,4)); set("o-DC",fmt(v.DC,4)); set("o-DP",fmt(v.DP,4));
+  }
+
+  function render(){
+    pending=false;
+    renderReadout();
+    if(typeof Plotly==="undefined"){
+      document.getElementById("plot-price").textContent="The plotting library did not load. Check your internet connection and reload the page.";
+      return;
+    }
+    if(currentView()==="curves") renderCurves(); else renderSurfaces();
+    if(forceResize){ forceResize=false;
+      var ids=currentView()==="curves"?["plot-price","plot-delta"]:["surf-price","surf-delta"];
+      ids.forEach(function(id){ try{ Plotly.Plots.resize(id); }catch(e){} });
+    }
+  }
+
+  var mq=window.matchMedia("(prefers-color-scheme: dark)");
+  if(mq.addEventListener) mq.addEventListener("change",function(){schedule();});
+  updateRefsInfo();
+  applyView();
+})();
+</script>
+<script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||location.protocol==="file:"){document.getElementById("home").hidden=false;}})();</script>
+</body>
+</html>

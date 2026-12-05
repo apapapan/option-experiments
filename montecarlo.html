@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Monte Carlo pricer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#ffffff; --ink:#1d2430; --muted:#5b6675; --rule:#d6e6f3; --panel:#eef6fd;
+  --cyan:#0076C2; --put:#C8641E; --bar:#0076C2; --focus:#0076C2; --grid:#e7edf3; --bad:#b3261e;
+  color-scheme: light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+    --cyan:#4db2ff; --put:#f09a5a; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+  --cyan:#4db2ff; --put:#f09a5a; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80;
+  color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Source Sans 3","Source Sans Pro","Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45}
+.m{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-style:italic}
+.app{display:grid;grid-template-columns:14px minmax(290px,340px) 1fr;min-height:100vh}
+.bar{background:var(--bar)}
+aside{border-right:1px solid var(--rule);padding:22px 22px 28px}
+main{padding:22px 26px 32px;min-width:0}
+h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:1.55rem;line-height:1.2;margin:0 0 4px;color:var(--cyan)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
+.seg{display:flex;border:1px solid var(--cyan);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--cyan);font:inherit;font-weight:600;padding:6px 8px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--cyan)}
+.seg button[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.param{margin-bottom:12px}
+.param label,.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.95rem}
+.param .name{font-weight:600}
+input[type=number],select{font:inherit;font-size:.92rem;padding:2px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:5.6em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--cyan);margin:6px 0 0}
+input[type=checkbox]{accent-color:var(--cyan)}
+.hint{font-size:.82rem;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer}
+.btn.primary{background:var(--cyan);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
+.tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--cyan);border-bottom-color:var(--cyan)}
+.readout{background:var(--panel);border-left:4px solid var(--cyan);padding:10px 14px;margin:0 0 14px;overflow-x:auto}
+.readout table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout th,.readout td{padding:2px 16px 2px 0;text-align:left;font-weight:400}
+.readout th{color:var(--muted);font-size:.85rem}
+.readout td{font-size:1.02rem}
+.readout .em{font-weight:700;color:var(--cyan)}
+.plot{width:100%}
+.playrow{display:flex;align-items:center;gap:12px;margin:4px 0 6px}
+.playrow input[type=range]{flex:1;margin:0}
+.playrow output{font-variant-numeric:tabular-nums;min-width:8.5em;text-align:right;color:var(--muted);font-size:.9rem}
+.manyctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two .plot{height:360px}
+.note{font-size:.9rem;color:var(--muted);max-width:78ch;margin:10px 0 0}
+.note p{margin:0 0 6px}
+.status{font-size:.9rem;color:var(--muted)}
+.cmp{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+.cmp th,.cmp td{padding:4px 14px;border-bottom:1px solid var(--rule);text-align:right}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp caption{text-align:left;font-weight:700;padding-bottom:6px}
+.tablewrap{overflow-x:auto}
+[hidden]{display:none !important}
+@media (max-width:900px){
+  .app{grid-template-columns:8px 1fr}
+  aside{grid-column:2;border-right:0;border-bottom:1px solid var(--rule)}
+  main{grid-column:2;padding:18px 14px 28px}
+  .bar{grid-row:1 / span 2}
+  .two{grid-template-columns:1fr}
+  #plot-path{height:560px}
+}
+.home{display:inline-block;font-size:.9rem;font-weight:600;color:var(--cyan);text-decoration:none;margin-bottom:10px}
+.home:hover{text-decoration:underline}
+.btn[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.btn.sm{padding:3px 10px;font-size:.85rem}
+.bandctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 6px;font-size:.92rem;color:var(--muted)}
+.bandctl span{margin-right:4px}
+#bands-table{margin:4px 0 14px}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar" aria-hidden="true"></div>
+  <aside aria-label="Simulation settings">
+    <a class="home" id="home" href="./" hidden>← All experiments</a>
+    <h1>Monte Carlo pricer</h1>
+    <p class="sub">Simulate standard normal samples, turn them into stock prices at maturity, and average the discounted payoffs. Compare the estimate and its confidence interval with the Black–Scholes price.</p>
+
+    <fieldset>
+      <legend>Option</legend>
+      <select id="type" aria-label="Option type" style="width:100%">
+        <option value="call">European call: (S_T − K)⁺</option>
+        <option value="put">European put: (K − S_T)⁺</option>
+        <option value="dcall">Digital call: pays 1 if S_T &gt; K</option>
+        <option value="dput">Digital put: pays 1 if S_T &lt; K</option>
+      </select>
+      <div class="param" style="margin-top:12px"><label for="K"><span><span class="name">Strike</span> <span class="m">K</span></span><input id="K" type="number" step="1" min="0.01"></label></div>
+      <div class="param"><label for="T"><span><span class="name">Maturity</span> <span class="m">T</span> (years)</span><input id="T" type="number" step="0.05" min="0.01" max="10"></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Model</legend>
+      <div class="param"><label for="S0"><span><span class="name">Initial price</span> <span class="m">S</span><sub>0</sub></span><input id="S0" type="number" step="1" min="0.01"></label></div>
+      <div class="param">
+        <label for="sigma-n"><span><span class="name">Volatility</span> <span class="m">σ</span> (%)</span><input id="sigma-n" type="number" min="1" max="100" step="1"></label>
+        <input id="sigma" type="range" min="1" max="100" step="1" aria-label="Volatility in percent">
+      </div>
+      <div class="param">
+        <label for="r-n"><span><span class="name">Interest rate</span> <span class="m">r</span> (%)</span><input id="r-n" type="number" min="-2" max="15" step="0.5"></label>
+        <input id="r" type="range" min="-2" max="15" step="0.5" aria-label="Interest rate in percent">
+      </div>
+      <div class="param">
+        <label class="row" style="justify-content:flex-start;gap:8px"><input type="checkbox" id="usemu"><span>Simulate with a real-world drift <span class="m">μ</span> instead of <span class="m">r</span></span></label>
+      </div>
+      <div class="param" id="mu-wrap" hidden>
+        <label for="mu-n"><span><span class="name">Drift</span> <span class="m">μ</span> (%)</span><input id="mu-n" type="number" min="-20" max="50" step="0.5"></label>
+        <input id="mu" type="range" min="-20" max="50" step="0.5" aria-label="Drift in percent">
+        <div class="hint">Risk-neutral pricing needs drift <span class="m">r</span>. With μ ≠ <span class="m">r</span> the estimate converges to the wrong number.</div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Monte Carlo</legend>
+      <div class="param">
+        <label for="n"><span><span class="name">Number of samples</span> <span class="m">n</span></span>
+          <select id="n">
+            <option value="100">100</option><option value="500">500</option><option value="1000">1,000</option>
+            <option value="5000">5,000</option><option value="10000">10,000</option><option value="50000">50,000</option>
+            <option value="100000">100,000</option><option value="500000">500,000</option><option value="1000000">1,000,000</option>
+          </select></label>
+      </div>
+      <div class="param">
+        <label for="lvl"><span><span class="name">Confidence level</span> 1 − α (%)</span><input id="lvl" type="number" min="50" max="99.9" step="0.1"></label>
+        <div class="btns" role="group" aria-label="Common confidence levels">
+          <button type="button" class="btn" data-lvl="90">90%</button>
+          <button type="button" class="btn" data-lvl="95">95%</button>
+          <button type="button" class="btn" data-lvl="99">99%</button>
+        </div>
+        <div class="hint" id="zinfo"></div>
+      </div>
+      <div class="row"><label for="seed">Seed</label><input id="seed" type="number" min="1" step="1"></div>
+      <div class="btns"><button type="button" class="btn primary" id="newsamples">New samples</button>
+        <button type="button" class="btn" id="reset">Reset to lecture example</button></div>
+      <p class="hint">The same seed always gives the same samples, so you can change one setting and compare.</p>
+    </fieldset>
+  </aside>
+
+  <main>
+    <nav class="tabs" aria-label="Views">
+      <a href="#one" data-view="one">One experiment</a>
+      <a href="#repeat" data-view="repeat">Repeated experiments</a>
+      <a href="#rate" data-view="rate">Convergence rate</a>
+    </nav>
+
+    <div class="readout" aria-live="polite"><table>
+      <thead><tr><th>Black–Scholes price</th><th>MC estimate</th><th>std. error</th><th id="ci-head">confidence interval</th><th>half-width</th><th>contains BS?</th><th id="itm-head">fraction in the money</th></tr></thead>
+      <tbody><tr><td id="o-bs"></td><td class="em" id="o-mc"></td><td id="o-se"></td><td id="o-ci"></td><td id="o-hw"></td><td id="o-in"></td><td id="o-itm"></td></tr></tbody>
+    </table></div>
+
+    <section id="view-one" aria-label="One Monte Carlo experiment">
+      <div class="bandctl" role="group" aria-label="Confidence bands shown on the plot">
+        <span>Confidence bands on the plot:</span>
+        <button type="button" class="btn sm" data-band="80">80%</button>
+        <button type="button" class="btn sm" data-band="90">90%</button>
+        <button type="button" class="btn sm" data-band="95">95%</button>
+        <button type="button" class="btn sm" data-band="99">99%</button>
+        <button type="button" class="btn sm" data-band="99.9">99.9%</button>
+      </div>
+      <div id="plot-conv" class="plot" style="height:380px"></div>
+      <div class="tablewrap"><table class="cmp" id="bands-table">
+        <caption>Confidence intervals at n = <span id="bt-n"></span></caption>
+        <thead><tr><th>level 1 − α</th><th>quantile z</th><th>interval</th><th>half-width</th><th>contains BS?</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <div class="two">
+        <div id="plot-z" class="plot"></div>
+        <div id="plot-s" class="plot"></div>
+      </div>
+      <div class="note">
+        <p><strong>How it works.</strong> Draw <span class="m">Z</span><sub>1</sub>, …, <span class="m">Z<sub>n</sub></span> from N(0,1), set <span class="m">S<sub>T</sub></span><sup>(i)</sup> = <span class="m">S</span><sub>0</sub> exp((<span class="m">r</span> − ½<span class="m">σ</span>²)<span class="m">T</span> + <span class="m">σ</span>√<span class="m">T</span> <span class="m">Z<sub>i</sub></span>) and <span class="m">X<sub>i</sub></span> = e<sup>−<span class="m">rT</span></sup> Ψ(<span class="m">S<sub>T</sub></span><sup>(i)</sup>). The estimate is the sample mean <span class="m">X̄<sub>n</sub></span>, and the confidence interval is <span class="m">X̄<sub>n</sub></span> ± <span class="m">z</span> · <span class="m">s<sub>n</sub></span>/√<span class="m">n</span>, with <span class="m">s<sub>n</sub></span> the sample standard deviation and <span class="m">z</span> = Φ<sup>−1</sup>(1 − α/2) (central limit theorem).</p>
+        <p>Top: the running estimate as samples accumulate (log scale), with its confidence band. The band shrinks like 1/√<span class="m">n</span>: 100 times more samples make it 10 times narrower. Bottom: the simulated normal samples against the N(0,1) density, and the resulting stock prices with the strike.</p>
+      </div>
+    </section>
+
+    <section id="view-repeat" aria-label="Repeated Monte Carlo experiments" hidden>
+      <div class="manyctl">
+        <label for="M">Number of experiments
+          <select id="M"><option>20</option><option>50</option><option selected>100</option><option>200</option></select></label>
+        <button type="button" class="btn primary" id="run">Run experiments</button>
+        <span class="status" id="status" aria-live="polite"></span>
+      </div>
+      <div class="readout"><table>
+        <thead><tr><th>experiments</th><th>samples each</th><th>intervals containing BS</th><th>expected</th><th>std. dev. of estimates</th><th>average std. error</th></tr></thead>
+        <tbody><tr><td id="r-M">–</td><td id="r-ns">–</td><td class="em" id="r-cov">–</td><td id="r-exp">–</td><td id="r-sd">–</td><td id="r-se">–</td></tr></tbody>
+      </table></div>
+      <div id="plot-rep" class="plot" style="height:420px"></div>
+      <div class="note">
+        <p>Each vertical bar is the confidence interval from one independent experiment with <span class="m">n</span> samples; the dot is its estimate. Intervals that miss the Black–Scholes price are drawn in red. About a fraction 1 − α of the intervals should contain the true price: at 95%, roughly 5 in 100 miss.</p>
+        <p>The standard deviation of the estimates across experiments should be close to the average standard error: the standard error from one run already tells you how much the estimate would vary.</p>
+      </div>
+    </section>
+    <section id="view-rate" aria-label="Empirical convergence rate" hidden>
+      <div class="manyctl">
+        <label for="nmax">Largest n
+          <select id="nmax"><option value="10000">10,000</option><option value="100000" selected>100,000</option><option value="1000000">1,000,000</option></select></label>
+        <label for="Mr">Independent runs
+          <select id="Mr"><option>50</option><option selected>100</option><option>200</option></select></label>
+        <button type="button" class="btn primary" id="runrate">Estimate the rate</button>
+        <span class="status" id="rstatus" aria-live="polite"></span>
+      </div>
+      <div class="readout"><table>
+        <thead><tr><th>runs</th><th>empirical rate α̂</th><th>theoretical rate</th><th>fitted error constant</th><th>payoff std. dev. σ<sub>X</sub></th></tr></thead>
+        <tbody><tr><td id="rt-M">–</td><td class="em" id="rt-rate">–</td><td>0.5</td><td id="rt-c">–</td><td id="rt-sig">–</td></tr></tbody>
+      </table></div>
+      <div id="plot-rate" class="plot" style="height:440px"></div>
+      <div class="note">
+        <p>For each sample size <span class="m">n</span>, the root-mean-square error RMSE(<span class="m">n</span>) = √(mean of (<span class="m">X̄<sub>n</sub></span> − <span class="m">C</span><sub>BS</sub>)²) is measured over many independent runs. On a log–log plot, an error that behaves like <span class="m">c</span> · <span class="m">n</span><sup>−α</sup> is a straight line with slope −α. The empirical rate α̂ is the least-squares slope for <span class="m">n</span> ≥ 100; the theory (central limit theorem) gives RMSE = σ<sub>X</sub>/√<span class="m">n</span>, so α = 1/2.</p>
+        <p>Grey dots: the absolute error |<span class="m">X̄<sub>n</sub></span> − <span class="m">C</span><sub>BS</sub>| of each single run. Try a deep out-of-the-money option (larger constant, same rate), or simulate with a real-world drift μ ≠ <span class="m">r</span>: the error then stops decreasing, because the estimator is biased.</p>
+      </div>
+    </section>
+  </main>
+</div>
+<script>
+function erfc(x){var z=Math.abs(x),t=1/(1+0.5*z);var a=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?a:2-a;}
+function Phi(x){return 0.5*erfc(-x/Math.SQRT2);}
+function phi(x){return Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI);}
+// Acklam's inverse normal CDF, refined with one Newton step
+function invPhi(p){
+  var a=[-3.969683028665376e+01,2.209460984245205e+02,-2.759285104469687e+02,1.383577518672690e+02,-3.066479806614716e+01,2.506628277459239e+00],
+      b=[-5.447609879822406e+01,1.615858368580409e+02,-1.556989798598866e+02,6.680131188771972e+01,-1.328068155288572e+01],
+      c=[-7.784894002430293e-03,-3.223964580411365e-01,-2.400758277161838e+00,-2.549732539343734e+00,4.374664141464968e+00,2.938163982698783e+00],
+      d=[7.784695709041462e-03,3.224671290700398e-01,2.445134137142996e+00,3.754408661907416e+00];
+  var q,r,x,pl=0.02425;
+  if(p<pl){q=Math.sqrt(-2*Math.log(p));x=(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  else if(p<=1-pl){q=p-0.5;r=q*q;x=(((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q/(((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);}
+  else{q=Math.sqrt(-2*Math.log(1-p));x=-(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5])/((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);}
+  return x-(Phi(x)-p)/phi(x);
+}
+// Black–Scholes prices; type: call, put, dcall (pays 1 if S_T>K), dput
+function bsPrice(type,S,K,r,s,T){
+  var sq=s*Math.sqrt(T),d1=(Math.log(S/K)+(r+0.5*s*s)*T)/sq,d2=d1-sq,disc=Math.exp(-r*T);
+  if(type==="call") return S*Phi(d1)-K*disc*Phi(d2);
+  if(type==="put") return K*disc*Phi(-d2)-S*Phi(-d1);
+  if(type==="dcall") return disc*Phi(d2);
+  return disc*Phi(-d2);
+}
+function payoff(type,ST,K){
+  if(type==="call") return ST>K?ST-K:0;
+  if(type==="put") return K>ST?K-ST:0;
+  if(type==="dcall") return ST>K?1:0;
+  return ST<K?1:0;
+}
+// seeded standard normals (mulberry32 + Box–Muller)
+function rng(seed){var a=seed>>>0,spare=null;
+  function u(){a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;}
+  return function(){if(spare!==null){var s=spare;spare=null;return s;}var u1;do{u1=u();}while(u1<=1e-300);var R=Math.sqrt(-2*Math.log(u1)),th=2*Math.PI*u();spare=R*Math.sin(th);return R*Math.cos(th);};}
+// One Monte Carlo run. Returns final estimate, std error, and running estimates at checkpoints.
+function mcRun(p,n,seed,checkpoints,keepZ){
+  var g=rng(seed),disc=Math.exp(-p.r*p.T),drift=(p.mu-0.5*p.sigma*p.sigma)*p.T,vol=p.sigma*Math.sqrt(p.T);
+  var s1=0,s2=0,ci=0,cp=checkpoints||[],path=[],Z=keepZ?new Float64Array(n):null,ST=keepZ?new Float64Array(n):null,itm=0;
+  for(var i=0;i<n;i++){
+    var z=g(),S=p.S0*Math.exp(drift+vol*z),x=disc*payoff(p.type,S,p.K);
+    s1+=x;s2+=x*x; if(p.type==="call"||p.type==="dcall"){if(S>p.K)itm++;}else if(S<p.K)itm++;
+    if(keepZ){Z[i]=z;ST[i]=S;}
+    if(ci<cp.length&&i+1===cp[ci]){var m=s1/(i+1),v=Math.max(0,(s2-(i+1)*m*m)/i);path.push([i+1,m,Math.sqrt(v/(i+1))]);ci++;}
+  }
+  var mean=s1/n,varr=Math.max(0,(s2-n*mean*mean)/(n-1));
+  return {mean:mean,se:Math.sqrt(varr/n),sd:Math.sqrt(varr),path:path,Z:Z,ST:ST,itm:itm/n};
+}
+{
+const $=id=>document.getElementById(id);
+const DEF={type:"call",S0:50,K:52,T:0.25,sigma:30,r:2.5,usemu:false,mu:12,n:"10000",lvl:95,seed:1,bands:[]};
+const st=Object.assign({},DEF,{bands:[]});
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt=(x,d)=>(x===undefined||!isFinite(x))?"–":x.toFixed(d);
+const font=()=>({family:"Source Sans 3, Segoe UI, Helvetica, Arial, sans-serif",size:13,color:css("--ink")});
+const cfg={displayModeBar:false,responsive:true};
+const NAMES={call:"call",put:"put",dcall:"digital call",dput:"digital put"};
+
+function params(){return {type:st.type,S0:st.S0,K:st.K,T:st.T,r:st.r/100,sigma:st.sigma/100,mu:(st.usemu?st.mu:st.r)/100};}
+function zq(){return invPhi(1-(1-st.lvl/100)/2);}
+const zOf=l=>invPhi(1-(1-l/100)/2);
+const lvlTxt=l=>fmt(l,l%1?1:0)+"%";
+// levels drawn on the convergence plot: the chosen ones plus the main level, widest first
+function bandLevels(){const s=new Set(st.bands.concat([st.lvl]));return Array.from(s).sort((x,y)=>y-x);}
+function dec(){return (st.type==="dcall"||st.type==="dput")?4:(st.S0>=20?3:4);}
+
+/* ---------- controls ---------- */
+function sync(){
+  $("type").value=st.type; ["S0","K","T"].forEach(k=>$(k).value=st[k]);
+  ["sigma","r","mu"].forEach(k=>{$(k).value=st[k];$(k+"-n").value=st[k];});
+  $("usemu").checked=st.usemu; $("mu-wrap").hidden=!st.usemu;
+  $("n").value=st.n; $("lvl").value=st.lvl; $("seed").value=st.seed;
+  document.querySelectorAll("[data-lvl]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.lvl===st.lvl)));
+  document.querySelectorAll("[data-band]").forEach(b=>{const l=+b.dataset.band,main=l===st.lvl;
+    b.setAttribute("aria-pressed",String(main||st.bands.includes(l)));b.disabled=main;b.title=main?"The main confidence level is always shown":"";});
+  $("zinfo").textContent="Quantile z = Φ⁻¹(1 − α/2) = "+zq().toFixed(4)+".";
+  $("ci-head").textContent=fmt(st.lvl,st.lvl%1?1:0)+"% confidence interval";
+  $("itm-head").textContent=(st.type==="put"||st.type==="dput")?"fraction S_T < K":"fraction S_T > K";
+}
+function changed(){sync();invalidate();schedule();}
+$("type").addEventListener("change",function(){st.type=this.value;changed();});
+["S0","K","T"].forEach(k=>$(k).addEventListener("change",function(){
+  let v=parseFloat(this.value);const lo=parseFloat(this.min)||0.01,hi=this.max?parseFloat(this.max):1e9;
+  if(!isFinite(v))v=st[k];st[k]=Math.min(hi,Math.max(lo,v));changed();}));
+["sigma","r","mu"].forEach(k=>{
+  $(k).addEventListener("input",function(){st[k]=parseFloat(this.value);changed();});
+  $(k+"-n").addEventListener("change",function(){let v=parseFloat(this.value);const lo=parseFloat(this.min),hi=parseFloat(this.max);
+    if(!isFinite(v))v=st[k];st[k]=Math.min(hi,Math.max(lo,v));changed();});
+});
+$("usemu").addEventListener("change",function(){st.usemu=this.checked;changed();});
+$("n").addEventListener("change",function(){st.n=this.value;changed();});
+$("lvl").addEventListener("change",function(){let v=parseFloat(this.value);if(!isFinite(v))v=st.lvl;st.lvl=Math.round(Math.min(99.9,Math.max(50,v))*10)/10;changed();});
+document.querySelectorAll("[data-lvl]").forEach(b=>b.addEventListener("click",()=>{st.lvl=+b.dataset.lvl;changed();}));
+$("seed").addEventListener("change",function(){const v=Math.round(parseFloat(this.value));st.seed=isFinite(v)&&v>0?v:1;changed();});
+$("newsamples").addEventListener("click",()=>{st.seed=1+Math.floor(Math.random()*99999);changed();});
+$("reset").addEventListener("click",()=>{Object.assign(st,DEF,{bands:[]});changed();});
+document.querySelectorAll("[data-band]").forEach(b=>b.addEventListener("click",()=>{
+  const l=+b.dataset.band;st.bands=st.bands.includes(l)?st.bands.filter(x=>x!==l):st.bands.concat([l]);sync();schedule();}));
+
+/* ---------- views ---------- */
+const view=()=>location.hash==="#repeat"?"repeat":(location.hash==="#rate"?"rate":"one");
+function applyView(){const v=view();$("view-one").hidden=v!=="one";$("view-repeat").hidden=v!=="repeat";$("view-rate").hidden=v!=="rate";
+  document.querySelectorAll(".tabs a").forEach(a=>{if(a.dataset.view===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  schedule(true);}
+window.addEventListener("hashchange",applyView);
+
+/* ---------- one experiment ---------- */
+let one=null,oneKey="";
+function checkpoints(n){const out=[];let last=0;const k=90;
+  for(let j=0;j<=k;j++){const v=Math.round(Math.exp(Math.log(10)+(Math.log(n)-Math.log(10))*j/k));if(v>last&&v>=2){out.push(v);last=v;}}
+  if(out[out.length-1]!==n)out.push(n);return out;}
+function computeOne(){
+  const p=params(),n=parseInt(st.n,10),key=JSON.stringify([p,n,st.seed]);
+  if(key===oneKey&&one)return;
+  one=mcRun(p,n,st.seed,checkpoints(n),true); one.n=n; oneKey=key;
+}
+function renderReadout(){
+  const p=params(),bs=bsPrice(p.type,p.S0,p.K,p.r,p.sigma,p.T),z=zq(),d=dec();
+  const lo=one.mean-z*one.se,hi=one.mean+z*one.se,inside=bs>=lo&&bs<=hi;
+  $("o-bs").textContent=fmt(bs,d+1); $("o-mc").textContent=fmt(one.mean,d+1); $("o-se").textContent=fmt(one.se,d+1);
+  $("o-ci").textContent="["+fmt(lo,d+1)+", "+fmt(hi,d+1)+"]"; $("o-hw").textContent=fmt(z*one.se,d+1);
+  $("o-in").textContent=inside?"yes":"no"; $("o-in").style.color=inside?"":css("--bad");
+  $("o-itm").textContent=fmt(100*one.itm,1)+"%";
+  return bs;
+}
+function renderOne(bs){
+  const cy=css("--cyan"),ink=css("--ink"),pu=css("--put"),gr=css("--grid"),mu=css("--muted"),z=zq(),P=one.path;
+  const x=P.map(q=>q[0]),m=P.map(q=>q[1]);
+  const L=bandLevels(),zmax=zOf(L[0]);
+  // nested bands, widest first; translucent fills stack, so narrower bands look darker
+  const bands=[];
+  L.forEach((l,i)=>{const zl=zOf(l),op=L.length===1?0.18:0.10+0.05*i,dash=["dot","dash","dashdot","longdash","solid"][i%5];
+    bands.push({x:x,y:P.map(q=>q[1]-zl*q[2]),mode:"lines",line:{color:hexA(cy,0.7),width:1,dash:dash},legendgroup:"b"+l,showlegend:false,hoverinfo:"skip"});
+    bands.push({x:x,y:P.map(q=>q[1]+zl*q[2]),mode:"lines",line:{color:hexA(cy,0.7),width:1,dash:dash},fill:"tonexty",fillcolor:hexA(cy,op),legendgroup:"b"+l,name:lvlTxt(l)+" band",hoverinfo:"skip"});});
+  // y-range: focus on later checkpoints so the start does not flatten the picture
+  const tail=P.filter(q=>q[0]>=Math.min(100,one.n));let ymin=Infinity,ymax=-Infinity;
+  for(const q of tail){ymin=Math.min(ymin,q[1]-zmax*q[2]);ymax=Math.max(ymax,q[1]+zmax*q[2]);}
+  ymin=Math.min(ymin,bs);ymax=Math.max(ymax,bs);const pad=(ymax-ymin)*0.08||0.1;
+  Plotly.react("plot-conv",bands.concat([
+    {x:x,y:m,mode:"lines",name:"MC estimate",line:{color:cy,width:2.2},customdata:P.map(q=>z*q[2]),hovertemplate:"n = %{x:,}<br>estimate %{y:.4f} ± %{customdata:.4f}<extra></extra>"},
+    {x:[x[0],x[x.length-1]],y:[bs,bs],mode:"lines",name:"Black–Scholes price",line:{color:pu,width:2,dash:"dash"},hovertemplate:"BS = %{y:.4f}<extra></extra>"},
+    {x:[one.n],y:[one.mean],mode:"markers",showlegend:false,marker:{color:cy,size:9},error_y:{type:"data",array:[z*one.se],color:cy,thickness:2,width:8},hoverinfo:"skip"}
+  ]),{margin:{l:62,r:16,t:64,b:46},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),
+     title:{text:"Running Monte Carlo estimate of the "+NAMES[st.type]+" price",font:{size:14},y:0.98,yanchor:"top",x:0,xanchor:"left"},
+     legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom",font:{size:12}},hovermode:"x unified",
+     xaxis:{type:"log",title:{text:"number of samples n"},gridcolor:gr,zerolinecolor:mu},
+     yaxis:{title:{text:"price"},range:[ymin-pad,ymax+pad],gridcolor:gr,zerolinecolor:mu}},cfg);
+  $("bt-n").textContent=one.n.toLocaleString("en");
+  const d=dec()+1;
+  $("bands-table").querySelector("tbody").innerHTML=L.slice().reverse().map(l=>{const zl=zOf(l),lo=one.mean-zl*one.se,hi=one.mean+zl*one.se,ins=bs>=lo&&bs<=hi;
+    return "<tr><td>"+lvlTxt(l)+(l===st.lvl?" (main)":"")+"</td><td>"+zl.toFixed(4)+"</td><td>["+fmt(lo,d)+", "+fmt(hi,d)+"]</td><td>"+fmt(zl*one.se,d)+"</td><td"+(ins?"":' style="color:'+css("--bad")+'"')+">"+(ins?"yes":"no")+"</td></tr>";}).join("");
+  // histogram of Z (own binning, density scale)
+  const nb=60,a=-4,b=4,w=(b-a)/nb,cnt=new Array(nb).fill(0);
+  for(let i=0;i<one.Z.length;i++){const k=Math.floor((one.Z[i]-a)/w);if(k>=0&&k<nb)cnt[k]++;}
+  const cx=cnt.map((_,k)=>a+(k+0.5)*w),dens=cnt.map(c=>c/(one.n*w));
+  const gx=[],gy=[];for(let i=0;i<=160;i++){const t=a+(b-a)*i/160;gx.push(t);gy.push(Math.exp(-t*t/2)/Math.sqrt(2*Math.PI));}
+  Plotly.react("plot-z",[
+    {x:cx,y:dens,type:"bar",marker:{color:hexA(cy,0.55)},width:w*0.95,name:"samples",hovertemplate:"z ≈ %{x:.2f}: %{y:.3f}<extra></extra>"},
+    {x:gx,y:gy,mode:"lines",line:{color:ink,width:1.6},name:"N(0,1) density",hoverinfo:"skip"}
+  ],{margin:{l:50,r:10,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),bargap:0,
+     title:{text:"Normal samples Z",font:{size:14}},legend:{x:0.01,y:0.98,font:{size:11}},
+     xaxis:{title:{text:"z"},gridcolor:gr,zerolinecolor:mu,range:[a,b]},yaxis:{title:{text:"density"},gridcolor:gr,zerolinecolor:mu}},cfg);
+  // histogram of S_T with strike
+  let smin=Infinity,smax=-Infinity;const sorted=Float64Array.from(one.ST).sort();
+  smin=sorted[Math.floor(0.002*one.n)];smax=sorted[Math.min(one.n-1,Math.ceil(0.998*one.n))];
+  smin=Math.min(smin,st.K*0.95);smax=Math.max(smax,st.K*1.05);
+  const sw=(smax-smin)/nb,sc=new Array(nb).fill(0);
+  for(let i=0;i<one.ST.length;i++){const k=Math.floor((one.ST[i]-smin)/sw);if(k>=0&&k<nb)sc[k]++;}
+  const sx=sc.map((_,k)=>smin+(k+0.5)*sw),sd=sc.map(c=>c/(one.n*sw));
+  const exer=sx.map(v=>(st.type==="put"||st.type==="dput")?v<st.K:v>st.K);
+  Plotly.react("plot-s",[
+    {x:sx,y:sd,type:"bar",width:sw*0.95,marker:{color:exer.map(e=>e?hexA(pu,0.6):hexA(mu,0.35))},hovertemplate:"S_T ≈ %{x:.2f}: %{y:.4f}<extra></extra>",showlegend:false}
+  ],{margin:{l:56,r:10,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),bargap:0,
+     title:{text:"Simulated stock prices S_T (orange: payoff > 0)",font:{size:14}},
+     shapes:[{type:"line",x0:st.K,x1:st.K,yref:"paper",y0:0,y1:1,line:{color:ink,width:1.4,dash:"dot"}}],
+     annotations:[{x:st.K,y:1,yref:"paper",text:"K",showarrow:false,xanchor:"left",yanchor:"top",xshift:4,font:{size:13}}],
+     xaxis:{title:{text:"S_T"},gridcolor:gr,zerolinecolor:mu},yaxis:{title:{text:"density"},gridcolor:gr,zerolinecolor:mu}},cfg);
+}
+function hexA(c,a){const m=/^#([0-9a-f]{6})$/i.exec(c);if(!m)return c;const n=parseInt(m[1],16);return "rgba("+(n>>16)+","+((n>>8)&255)+","+(n&255)+","+a+")";}
+
+/* ---------- repeated experiments ---------- */
+let job=0,rep=null;const BUDGET=2e7;
+function invalidate(){job++;rep=null;rate=null;$("status").textContent="";$("rstatus").textContent="";$("run").disabled=false;$("runrate").disabled=false;}
+let rate=null;const RBUDGET=3e7;
+function rateCheckpoints(nmax){const out=[];for(let j=0;;j++){const v=Math.round(Math.pow(10,1+j/4));if(v>nmax)break;out.push(v);}if(out[out.length-1]!==nmax)out.push(nmax);return out;}
+$("runrate").addEventListener("click",()=>{
+  const my=++job,p=params(),bs=bsPrice(p.type,p.S0,p.K,p.r,p.sigma,p.T),nmax=parseInt($("nmax").value,10),Mreq=parseInt($("Mr").value,10);
+  const M=Math.max(10,Math.min(Mreq,Math.floor(RBUDGET/nmax))),cp=rateCheckpoints(nmax);
+  const sq=new Array(cp.length).fill(0),cloud=[],sig=[];let m=0;$("runrate").disabled=true;
+  (function work(){
+    if(my!==job)return;
+    const t0=performance.now();
+    while(m<M&&performance.now()-t0<40){
+      const r=mcRun(p,nmax,st.seed*104729+m+1,cp);
+      r.path.forEach((q,k)=>{const e=q[1]-bs;sq[k]+=e*e;cloud.push([q[0],Math.abs(e)]);});
+      sig.push(r.sd);m++;
+    }
+    $("rstatus").textContent="Simulating… "+m+" / "+M;
+    if(m<M){setTimeout(work,0);return;}
+    const rmse=sq.map(s=>Math.sqrt(s/M)),sX=sig.reduce((u,v)=>u+v,0)/sig.length;
+    // least-squares fit of log10 RMSE on log10 n, for n >= 100
+    const pts=cp.map((n,k)=>[Math.log10(n),Math.log10(rmse[k])]).filter((q,k)=>cp[k]>=100&&isFinite(q[1]));
+    const mx=pts.reduce((u,q)=>u+q[0],0)/pts.length,my2=pts.reduce((u,q)=>u+q[1],0)/pts.length;
+    let sxy=0,sxx=0;pts.forEach(q=>{sxy+=(q[0]-mx)*(q[1]-my2);sxx+=(q[0]-mx)**2;});
+    const slope=sxy/sxx,icpt=my2-slope*mx;
+    rate={cp:cp,rmse:rmse,cloud:cloud,M:M,nmax:nmax,alpha:-slope,c:Math.pow(10,icpt),sX:sX};
+    $("runrate").disabled=false;
+    $("rstatus").textContent=M<Mreq?"Done. Used "+M+" runs to keep this fast with n up to "+nmax.toLocaleString("en")+".":"Done.";
+    renderRate();
+  })();
+});
+function renderRate(){
+  const cy=css("--cyan"),pu=css("--put"),gr=css("--grid"),mu=css("--muted");
+  if(!rate){["rt-M","rt-rate","rt-c","rt-sig"].forEach(id=>$(id).textContent="–");
+    Plotly.react("plot-rate",[],{margin:{l:50,r:12,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),xaxis:{visible:false},yaxis:{visible:false},
+      annotations:[{text:"Press “Estimate the rate” to measure the error over many independent runs.",showarrow:false,xref:"paper",yref:"paper",x:0.5,y:0.5,font:{color:mu,size:14}}]},cfg);return;}
+  const R=rate,d=dec()+1;
+  $("rt-M").textContent=R.M;$("rt-rate").textContent=R.alpha.toFixed(3);$("rt-c").textContent=fmt(R.c,3);$("rt-sig").textContent=fmt(R.sX,d);
+  const fx=[100,R.nmax],fy=fx.map(n=>R.c*Math.pow(n,-R.alpha)),tx=[R.cp[0],R.nmax],ty=tx.map(n=>R.sX/Math.sqrt(n));
+  Plotly.react("plot-rate",[
+    {x:R.cloud.map(q=>q[0]),y:R.cloud.map(q=>Math.max(q[1],1e-12)),mode:"markers",type:"scattergl",name:"|error| of each run",marker:{color:hexA(mu,0.35),size:4},hoverinfo:"skip"},
+    {x:R.cp,y:R.rmse,mode:"lines+markers",name:"empirical RMSE",line:{color:cy,width:2.4},marker:{color:cy,size:7},hovertemplate:"n = %{x:,}<br>RMSE %{y:.5f}<extra></extra>"},
+    {x:fx,y:fy,mode:"lines",name:"fit: slope −"+R.alpha.toFixed(3),line:{color:cy,width:1.6,dash:"dash"},hoverinfo:"skip"},
+    {x:tx,y:ty,mode:"lines",name:"theory: σ_X/√n (slope −1/2)",line:{color:pu,width:2,dash:"dot"},hoverinfo:"skip"}
+  ],{margin:{l:70,r:16,t:64,b:50},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),
+     title:{text:"Error of the Monte Carlo estimator against the number of samples",font:{size:14},y:0.98,yanchor:"top",x:0,xanchor:"left"},
+     legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom",font:{size:12}},
+     xaxis:{type:"log",title:{text:"number of samples n"},gridcolor:gr,zerolinecolor:mu,exponentformat:"power"},
+     yaxis:{type:"log",title:{text:"error"},gridcolor:gr,zerolinecolor:mu,exponentformat:"power",
+       range:[Math.log10(Math.min(...R.rmse)/30),Math.log10(Math.max(...R.rmse)*4)]}},cfg);
+}
+$("run").addEventListener("click",()=>{
+  const my=++job,p=params(),n=parseInt(st.n,10),Mreq=parseInt($("M").value,10),M=Math.max(5,Math.min(Mreq,Math.floor(BUDGET/n)));
+  const res=[];let m=0;$("run").disabled=true;
+  (function work(){
+    if(my!==job)return;
+    const t0=performance.now();
+    while(m<M&&performance.now()-t0<40){const r=mcRun(p,n,st.seed*7919+m+1);res.push([r.mean,r.se]);m++;}
+    $("status").textContent="Simulating… "+m+" / "+M;
+    if(m<M)setTimeout(work,0);
+    else{$("run").disabled=false;rep={res:res,n:n,M:M,key:JSON.stringify([p,n,st.seed])};
+      $("status").textContent=M<Mreq?"Done. Used "+M+" experiments to keep this fast with n = "+n.toLocaleString("en")+".":"Done.";renderRep();}
+  })();
+});
+function renderRep(){
+  const p=params(),bs=bsPrice(p.type,p.S0,p.K,p.r,p.sigma,p.T),z=zq(),d=dec(),cy=css("--cyan"),bad=css("--bad"),pu=css("--put"),gr=css("--grid"),mu=css("--muted");
+  if(!rep){["r-M","r-ns","r-cov","r-exp","r-sd","r-se"].forEach(id=>$(id).textContent="–");
+    Plotly.react("plot-rep",[],{margin:{l:50,r:12,t:30,b:44},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),xaxis:{visible:false},yaxis:{visible:false},
+      annotations:[{text:"Press “Run experiments” to repeat the Monte Carlo experiment many times.",showarrow:false,xref:"paper",yref:"paper",x:0.5,y:0.5,font:{color:mu,size:14}}]},cfg);return;}
+  const R=rep.res,hit=R.map(q=>Math.abs(q[0]-bs)<=z*q[1]);const nh=hit.filter(Boolean).length;
+  let mean=0;R.forEach(q=>mean+=q[0]);mean/=R.length;let v=0;R.forEach(q=>v+=(q[0]-mean)**2);const sd=Math.sqrt(v/(R.length-1));
+  let ase=0;R.forEach(q=>ase+=q[1]);ase/=R.length;
+  $("r-M").textContent=rep.M;$("r-ns").textContent=rep.n.toLocaleString("en");
+  $("r-cov").textContent=nh+" of "+rep.M+" ("+fmt(100*nh/rep.M,1)+"%)";$("r-exp").textContent=fmt(st.lvl,st.lvl%1?1:0)+"%";
+  $("r-sd").textContent=fmt(sd,d+1);$("r-se").textContent=fmt(ase,d+1);
+  const idx=R.map((_,i)=>i+1),split=f=>({x:idx.filter((_,i)=>f(hit[i])),y:R.filter((_,i)=>f(hit[i])).map(q=>q[0]),e:R.filter((_,i)=>f(hit[i])).map(q=>z*q[1])});
+  const H=split(h=>h),Mi=split(h=>!h);
+  Plotly.react("plot-rep",[
+    {x:H.x,y:H.y,mode:"markers",name:"interval contains BS",marker:{color:cy,size:5},error_y:{type:"data",array:H.e,color:cy,thickness:1.5,width:0},hovertemplate:"run %{x}: %{y:.4f}<extra></extra>"},
+    {x:Mi.x,y:Mi.y,mode:"markers",name:"interval misses BS",marker:{color:bad,size:6},error_y:{type:"data",array:Mi.e,color:bad,thickness:2,width:0},hovertemplate:"run %{x}: %{y:.4f}<extra></extra>"},
+    {x:[0.5,rep.M+0.5],y:[bs,bs],mode:"lines",name:"Black–Scholes price",line:{color:pu,width:2,dash:"dash"},hoverinfo:"skip"}
+  ],{margin:{l:62,r:16,t:64,b:46},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),
+     title:{text:fmt(st.lvl,st.lvl%1?1:0)+"% confidence intervals from "+rep.M+" independent experiments",font:{size:14},y:0.98,yanchor:"top",x:0,xanchor:"left"},
+     legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom",font:{size:12}},
+     xaxis:{title:{text:"experiment"},range:[0.5,rep.M+0.5],gridcolor:gr,zerolinecolor:mu},yaxis:{title:{text:"price"},gridcolor:gr,zerolinecolor:mu}},cfg);
+}
+
+/* ---------- render ---------- */
+let pend=false,rs=false;
+function schedule(r){if(r)rs=true;if(pend)return;pend=true;requestAnimationFrame(render);}
+function render(){
+  pend=false;
+  if(typeof Plotly==="undefined"){$("plot-conv").textContent="The plotting library did not load. Check your internet connection and reload the page.";return;}
+  computeOne();const bs=renderReadout();
+  const v=view();
+  if(v==="one")renderOne(bs);else if(v==="repeat")renderRep();else renderRate();
+  if(rs){rs=false;({one:["plot-conv","plot-z","plot-s"],repeat:["plot-rep"],rate:["plot-rate"]}[v]).forEach(id=>{try{Plotly.Plots.resize(id);}catch(e){}});}
+}
+const mq=window.matchMedia("(prefers-color-scheme: dark)");if(mq.addEventListener)mq.addEventListener("change",()=>schedule());
+if(/github\.io$/.test(location.hostname)||location.protocol==="file:")$("home").hidden=false;
+sync();applyView();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>schedule(true));
+}
+
+</script>
+</body>
+</html>

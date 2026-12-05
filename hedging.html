@@ -91,12 +91,15 @@ input[type=checkbox]{accent-color:var(--cyan)}
   .two{grid-template-columns:1fr}
   #plot-path{height:560px}
 }
+.home{display:inline-block;font-size:.9rem;font-weight:600;color:var(--cyan);text-decoration:none;margin-bottom:10px}
+.home:hover{text-decoration:underline}
 </style>
 </head>
 <body>
 <div class="app">
   <div class="bar" aria-hidden="true"></div>
   <aside aria-label="Simulation settings">
+    <a class="home" id="home" href="./" hidden>← All experiments</a>
     <h1>Discrete delta hedging</h1>
     <p class="sub">A bank sells an option, receives the Black–Scholes premium, and hedges by holding Δ shares, rebalancing every δ<span class="m">t</span>.</p>
 
@@ -511,4 +514,5 @@ if(mq.addEventListener) mq.addEventListener("change",function(){scheduleRender()
 syncInputs(); applyView();
 })();
 </script>
+<script>(function(){var h=location.hostname;if(/github\.io$/.test(h)||location.protocol==="file:"){document.getElementById("home").hidden=false;}})();</script>
 </body></html>
