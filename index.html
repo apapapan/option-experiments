@@ -14,11 +14,11 @@
    PICTURE per card, the instrument's own chart (price curves; stock path with the hedge staircase)
    COLOUR warm paper ground, ink, TU Delft cyan for the pricer, burnt orange for hedging, green for Monte Carlo, purple for implied volatility
    TYPE Source Serif 4 display + Source Sans 3 text (same as the labs)
-   LAYOUT title band, then a two-column card grid (2 x 2), one column on phones */
+   LAYOUT title band, then a two-column card grid, one column on phones */
 :root{color-scheme:light dark;
 --bg:light-dark(#faf9f5,#12161b);--card:light-dark(#ffffff,#1a2028);--ink:light-dark(#1d232b,#e6ebf1);--muted:light-dark(#5a6470,#9eabb8);
 --rule:light-dark(#e4e1d8,#2a333e);--cy:light-dark(#0076c2,#4db2ff);--cyfill:light-dark(#e7f2fa,#16283a);
---or:light-dark(#b3541e,#f09a5a);--orfill:light-dark(#f8ece2,#2c2119);--gn:light-dark(#2e7d4f,#6fcf97);--gnfill:light-dark(#e9f3ec,#16261d);--pu:light-dark(#6a4c9c,#b49be0);--pufill:light-dark(#f1ecf8,#221b2e);--grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.08))}
+--or:light-dark(#b3541e,#f09a5a);--orfill:light-dark(#f8ece2,#2c2119);--gn:light-dark(#2e7d4f,#6fcf97);--gnfill:light-dark(#e9f3ec,#16261d);--pu:light-dark(#6a4c9c,#b49be0);--pufill:light-dark(#f1ecf8,#221b2e);--rd:light-dark(#a8323e,#f08a92);--rdfill:light-dark(#f8e9ea,#2c1a1d);--grid:light-dark(rgba(0,0,0,.07),rgba(255,255,255,.08))}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Source Sans 3","Segoe UI",Helvetica,Arial,sans-serif;overflow-x:clip}
@@ -36,7 +36,8 @@ h1 em{color:var(--cy)}
 .card{background:var(--card);border:1px solid var(--rule);display:flex;flex-direction:column}
 .plate{border-bottom:1px solid var(--rule);height:220px;padding:10px}
 .plate svg{width:100%;height:100%;display:block}
-.c-exp .plate{background:var(--cyfill)}.c-hed .plate{background:var(--orfill)}.c-mc .plate{background:var(--gnfill)}.c-iv .plate{background:var(--pufill)}
+.c-exp .plate{background:var(--cyfill)}.c-hed .plate{background:var(--orfill)}.c-mc .plate{background:var(--gnfill)}.c-iv .plate{background:var(--pufill)}.c-fd .plate{background:var(--rdfill)}
+.fdg circle{fill:var(--muted);opacity:.25}.fdx{fill:none;stroke:var(--ink);stroke-width:2;opacity:.45}.fdz{fill:none;stroke:var(--rd);stroke-width:2;stroke-linejoin:round}.fdd{fill:var(--rd)}
 .iv1,.iv2,.iv3{fill:none;stroke:var(--pu);stroke-linecap:round}.iv1{stroke-width:1.6;opacity:.45}.iv2{stroke-width:2;opacity:.7}.iv3{stroke-width:2.8}
 .band{fill:var(--gn);opacity:.2}.mcl{fill:none;stroke:var(--gn);stroke-width:2.2;stroke-linejoin:round}.bsl{stroke:var(--ink);stroke-width:1.4;stroke-dasharray:6 4}
 .gr line{stroke:var(--grid);stroke-width:1}
@@ -53,20 +54,20 @@ h2{font-family:"Source Serif 4",Georgia,serif;font-weight:400;font-size:26px;lin
 .body p{margin:0}
 .meta{font-size:14px;color:var(--muted)}
 .open{align-self:flex-start;margin-top:6px;display:inline-block;padding:9px 18px;font-weight:600;text-decoration:none;color:#fff;border-radius:3px}
-.c-exp .open{background:#0076c2}.c-hed .open{background:#a84a17}.c-mc .open{background:#2a7348}.c-iv .open{background:#5e4391}
+.c-exp .open{background:#0076c2}.c-hed .open{background:#a84a17}.c-mc .open{background:#2a7348}.c-iv .open{background:#5e4391}.c-fd .open{background:#a8323e}
 .open:hover{filter:brightness(1.1)}
 .acts{border-top:1px solid var(--rule)}
 .toggle{width:100%;display:flex;justify-content:space-between;align-items:center;gap:12px;background:none;border:0;padding:12px 20px;font:600 15px "Source Sans 3",sans-serif;color:var(--ink);cursor:pointer;text-align:left}
 .toggle .n{font-weight:400;color:var(--muted);margin-left:6px}
 .toggle svg{width:14px;height:14px;transition:transform .15s}
 .toggle[aria-expanded=true] svg{transform:rotate(180deg)}
-.c-exp .toggle[aria-expanded=true]{color:var(--cy)}.c-hed .toggle[aria-expanded=true]{color:var(--or)}.c-mc .toggle[aria-expanded=true]{color:var(--gn)}.c-iv .toggle[aria-expanded=true]{color:var(--pu)}
+.c-exp .toggle[aria-expanded=true]{color:var(--cy)}.c-hed .toggle[aria-expanded=true]{color:var(--or)}.c-mc .toggle[aria-expanded=true]{color:var(--gn)}.c-iv .toggle[aria-expanded=true]{color:var(--pu)}.c-fd .toggle[aria-expanded=true]{color:var(--rd)}
 .list{list-style:none;margin:0;padding:0 20px 8px}
 .list li{padding:12px 0;border-top:1px solid var(--rule)}
 .list h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:17px;margin:0 0 4px}
 .list p{margin:0 0 6px;font-size:15px;color:var(--muted)}
 .list a{font-size:15px;font-weight:600;text-decoration:none}
-.c-exp .list a{color:var(--cy)}.c-hed .list a{color:var(--or)}.c-mc .list a{color:var(--gn)}.c-iv .list a{color:var(--pu)}
+.c-exp .list a{color:var(--cy)}.c-hed .list a{color:var(--or)}.c-mc .list a{color:var(--gn)}.c-iv .list a{color:var(--pu)}.c-fd .list a{color:var(--rd)}
 .list a:hover{text-decoration:underline}
 :focus-visible{outline:2px solid var(--cy);outline-offset:2px}
 footer{border-top:1px solid var(--rule);color:var(--muted);font-size:14px}
@@ -156,6 +157,19 @@ footer .wrap{padding-block:18px}
       <ul class="list" id="acts-iv" hidden></ul>
     </div>
   </article>
+  <article class="card c-fd">
+    <div class="plate"><svg viewBox="0 0 400 200" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><g class="fdg"><circle cx="20.0" cy="185.0" r="1.6"/><circle cx="20.0" cy="143.8" r="1.6"/><circle cx="20.0" cy="102.5" r="1.6"/><circle cx="20.0" cy="61.3" r="1.6"/><circle cx="20.0" cy="20.0" r="1.6"/><circle cx="38.5" cy="185.0" r="1.6"/><circle cx="38.5" cy="143.8" r="1.6"/><circle cx="38.5" cy="102.5" r="1.6"/><circle cx="38.5" cy="61.3" r="1.6"/><circle cx="38.5" cy="20.0" r="1.6"/><circle cx="57.0" cy="185.0" r="1.6"/><circle cx="57.0" cy="143.8" r="1.6"/><circle cx="57.0" cy="102.5" r="1.6"/><circle cx="57.0" cy="61.3" r="1.6"/><circle cx="57.0" cy="20.0" r="1.6"/><circle cx="75.5" cy="185.0" r="1.6"/><circle cx="75.5" cy="143.8" r="1.6"/><circle cx="75.5" cy="102.5" r="1.6"/><circle cx="75.5" cy="61.3" r="1.6"/><circle cx="75.5" cy="20.0" r="1.6"/><circle cx="94.0" cy="185.0" r="1.6"/><circle cx="94.0" cy="143.8" r="1.6"/><circle cx="94.0" cy="102.5" r="1.6"/><circle cx="94.0" cy="61.3" r="1.6"/><circle cx="94.0" cy="20.0" r="1.6"/><circle cx="112.5" cy="185.0" r="1.6"/><circle cx="112.5" cy="143.8" r="1.6"/><circle cx="112.5" cy="102.5" r="1.6"/><circle cx="112.5" cy="61.3" r="1.6"/><circle cx="112.5" cy="20.0" r="1.6"/><circle cx="131.0" cy="185.0" r="1.6"/><circle cx="131.0" cy="143.8" r="1.6"/><circle cx="131.0" cy="102.5" r="1.6"/><circle cx="131.0" cy="61.3" r="1.6"/><circle cx="131.0" cy="20.0" r="1.6"/><circle cx="149.5" cy="185.0" r="1.6"/><circle cx="149.5" cy="143.8" r="1.6"/><circle cx="149.5" cy="102.5" r="1.6"/><circle cx="149.5" cy="61.3" r="1.6"/><circle cx="149.5" cy="20.0" r="1.6"/><circle cx="168.0" cy="185.0" r="1.6"/><circle cx="168.0" cy="143.8" r="1.6"/><circle cx="168.0" cy="102.5" r="1.6"/><circle cx="168.0" cy="61.3" r="1.6"/><circle cx="168.0" cy="20.0" r="1.6"/><circle cx="186.5" cy="185.0" r="1.6"/><circle cx="186.5" cy="143.8" r="1.6"/><circle cx="186.5" cy="102.5" r="1.6"/><circle cx="186.5" cy="61.3" r="1.6"/><circle cx="186.5" cy="20.0" r="1.6"/><circle cx="205.0" cy="185.0" r="1.6"/><circle cx="205.0" cy="143.8" r="1.6"/><circle cx="205.0" cy="102.5" r="1.6"/><circle cx="205.0" cy="61.3" r="1.6"/><circle cx="205.0" cy="20.0" r="1.6"/><circle cx="223.5" cy="185.0" r="1.6"/><circle cx="223.5" cy="143.8" r="1.6"/><circle cx="223.5" cy="102.5" r="1.6"/><circle cx="223.5" cy="61.3" r="1.6"/><circle cx="223.5" cy="20.0" r="1.6"/><circle cx="242.0" cy="185.0" r="1.6"/><circle cx="242.0" cy="143.8" r="1.6"/><circle cx="242.0" cy="102.5" r="1.6"/><circle cx="242.0" cy="61.3" r="1.6"/><circle cx="242.0" cy="20.0" r="1.6"/><circle cx="260.5" cy="185.0" r="1.6"/><circle cx="260.5" cy="143.8" r="1.6"/><circle cx="260.5" cy="102.5" r="1.6"/><circle cx="260.5" cy="61.3" r="1.6"/><circle cx="260.5" cy="20.0" r="1.6"/><circle cx="279.0" cy="185.0" r="1.6"/><circle cx="279.0" cy="143.8" r="1.6"/><circle cx="279.0" cy="102.5" r="1.6"/><circle cx="279.0" cy="61.3" r="1.6"/><circle cx="279.0" cy="20.0" r="1.6"/><circle cx="297.5" cy="185.0" r="1.6"/><circle cx="297.5" cy="143.8" r="1.6"/><circle cx="297.5" cy="102.5" r="1.6"/><circle cx="297.5" cy="61.3" r="1.6"/><circle cx="297.5" cy="20.0" r="1.6"/><circle cx="316.0" cy="185.0" r="1.6"/><circle cx="316.0" cy="143.8" r="1.6"/><circle cx="316.0" cy="102.5" r="1.6"/><circle cx="316.0" cy="61.3" r="1.6"/><circle cx="316.0" cy="20.0" r="1.6"/><circle cx="334.5" cy="185.0" r="1.6"/><circle cx="334.5" cy="143.8" r="1.6"/><circle cx="334.5" cy="102.5" r="1.6"/><circle cx="334.5" cy="61.3" r="1.6"/><circle cx="334.5" cy="20.0" r="1.6"/><circle cx="353.0" cy="185.0" r="1.6"/><circle cx="353.0" cy="143.8" r="1.6"/><circle cx="353.0" cy="102.5" r="1.6"/><circle cx="353.0" cy="61.3" r="1.6"/><circle cx="353.0" cy="20.0" r="1.6"/><circle cx="371.5" cy="185.0" r="1.6"/><circle cx="371.5" cy="143.8" r="1.6"/><circle cx="371.5" cy="102.5" r="1.6"/><circle cx="371.5" cy="61.3" r="1.6"/><circle cx="371.5" cy="20.0" r="1.6"/><circle cx="390.0" cy="185.0" r="1.6"/><circle cx="390.0" cy="143.8" r="1.6"/><circle cx="390.0" cy="102.5" r="1.6"/><circle cx="390.0" cy="61.3" r="1.6"/><circle cx="390.0" cy="20.0" r="1.6"/></g><line class="ax" x1="20" y1="185" x2="392" y2="185"/><polyline class="fdx" points="20.0,39.4 23.7,43.2 27.4,46.9 31.1,50.7 34.8,54.4 38.5,58.2 42.2,61.9 45.9,65.7 49.6,69.4 53.3,73.2 57.0,76.9 60.7,80.7 64.4,84.4 68.1,88.2 71.8,91.9 75.5,95.7 79.2,99.4 82.9,103.2 86.6,106.9 90.3,110.6 94.0,114.3 97.7,117.9 101.4,121.6 105.1,125.1 108.8,128.6 112.5,132.1 116.2,135.4 119.9,138.7 123.6,141.9 127.3,144.9 131.0,147.8 134.7,150.6 138.4,153.2 142.1,155.8 145.8,158.1 149.5,160.4 153.2,162.5 156.9,164.4 160.6,166.2 164.3,167.9 168.0,169.5 171.7,171.0 175.4,172.3 179.1,173.5 182.8,174.6 186.5,175.6 190.2,176.6 193.9,177.4 197.6,178.2 201.3,178.9 205.0,179.5 208.7,180.1 212.4,180.6 216.1,181.1 219.8,181.5 223.5,181.9 227.2,182.2 230.9,182.5 234.6,182.8 238.3,183.0 242.0,183.2 245.7,183.4 249.4,183.6 253.1,183.8 256.8,183.9 260.5,184.0 264.2,184.1 267.9,184.2 271.6,184.3 275.3,184.4 279.0,184.5 282.7,184.5 286.4,184.6 290.1,184.6 293.8,184.7 297.5,184.7 301.2,184.7 304.9,184.8 308.6,184.8 312.3,184.8 316.0,184.8 319.7,184.9 323.4,184.9 327.1,184.9 330.8,184.9 334.5,184.9 338.2,184.9 341.9,184.9 345.6,184.9 349.3,184.9 353.0,185.0 356.7,185.0 360.4,185.0 364.1,185.0 367.8,185.0 371.5,185.0 375.2,185.0 378.9,185.0 382.6,185.0 386.3,185.0 390.0,185.0"/><polyline class="fdz" points="20.0,39.4 27.4,46.9 34.8,54.4 42.2,61.9 49.6,69.4 57.0,76.9 64.4,84.4 71.8,91.9 79.2,99.4 86.6,106.9 94.0,114.3 101.4,121.6 108.8,128.6 116.2,135.4 123.6,141.9 131.0,147.8 138.4,153.2 145.8,158.1 153.2,162.5 160.6,166.2 168.0,169.5 175.4,172.3 182.8,174.6 190.2,176.6 197.6,178.2 205.0,179.5 212.4,180.6 219.8,181.5 227.2,182.2 234.6,182.8 242.0,183.2 249.4,183.6 256.8,181.0 264.2,187.8 271.6,179.6 279.0,190.6 286.4,176.7 293.8,194.7 301.2,171.8 308.6,195.0 316.0,163.5 323.4,195.0 330.8,149.7 338.2,195.0 345.6,126.9 353.0,195.0 360.4,89.3 367.8,195.0 375.2,27.2 382.6,195.0 390.0,5.0"/><circle class="fdd" cx="20.0" cy="39.4" r="2.6"/><circle class="fdd" cx="34.8" cy="54.4" r="2.6"/><circle class="fdd" cx="49.6" cy="69.4" r="2.6"/><circle class="fdd" cx="64.4" cy="84.4" r="2.6"/><circle class="fdd" cx="79.2" cy="99.4" r="2.6"/><circle class="fdd" cx="94.0" cy="114.3" r="2.6"/><circle class="fdd" cx="108.8" cy="128.6" r="2.6"/><circle class="fdd" cx="123.6" cy="141.9" r="2.6"/><circle class="fdd" cx="138.4" cy="153.2" r="2.6"/><circle class="fdd" cx="153.2" cy="162.5" r="2.6"/><circle class="fdd" cx="168.0" cy="169.5" r="2.6"/><circle class="fdd" cx="182.8" cy="174.6" r="2.6"/><circle class="fdd" cx="197.6" cy="178.2" r="2.6"/><circle class="fdd" cx="212.4" cy="180.6" r="2.6"/><circle class="fdd" cx="227.2" cy="182.2" r="2.6"/><circle class="fdd" cx="242.0" cy="183.2" r="2.6"/><text x="264" y="34" class="lbl">FTCS, k too large</text></svg></div>
+    <div class="body">
+      <h2>Finite difference lab</h2>
+      <p>Solve the Black–Scholes PDE on a grid with the explicit, implicit and Crank–Nicolson schemes. Compare with the Black–Scholes formula, watch an unstable explicit scheme blow up, and measure how fast each scheme converges.</p>
+      <p class="meta">Finite difference methods, Higham Chapters 23 and 24</p>
+      <a class="open" href="finitediff.html">Open lab</a>
+    </div>
+    <div class="acts">
+      <button class="toggle" type="button" aria-expanded="false" aria-controls="acts-fd"><span>Explore activities<span class="n" id="n-fd"></span></span><svg viewBox="0 0 14 14" aria-hidden="true"><path d="M2 5l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></button>
+      <ul class="list" id="acts-fd" hidden></ul>
+    </div>
+  </article>
 </section>
 </main>
 
@@ -198,6 +212,16 @@ const ACTS={
   ["Which root finder is fastest?","In “Invert one price”, compare the iteration counts of bisection, Brent and Newton started at σ̂. Change the moneyness and maturity: do the counts change?","implied.html#invert"],
   ["When does Newton fail?","Set K/S = 1.3, T = 0.25 and start Newton at σ₀ = 0.05. Why does the first step overshoot so far? What happens if you start at σ̂ instead?","implied.html#invert"],
   ["What if the price is impossible?","Enter a market price above S = 100, or below the lower bound. Why can no volatility reproduce it?","implied.html#invert"]
+ ],
+ fd:[
+  ["Do the three schemes agree with the formula?","Open the lecture example and compare the values at S₀ = 4 in the table with the Black–Scholes price. Which scheme is the most accurate, and how many time steps does each use?","finitediff.html"],
+  ["When does the explicit scheme blow up?","Lower the number of time steps Nₜ from 500 to 150. Where on the grid does the FTCS solution go wrong first? Is the value at S₀ = 4 still reasonable?","finitediff.html"],
+  ["How does the instability grow?","Choose “FTCS unstable”, open “Time stepping” and press Play. Watch the zigzag appear near S = L. Why is the growth a straight line on the logarithmic error plot?","finitediff.html#steps"],
+  ["Where exactly is the stability limit?","With Nₓ = 50, try Nₜ = 220, 200, 190, 180 and 160. Compare with the safe rule and the exact limit shown on the left. What happens if you double Nₓ?","finitediff.html"],
+  ["Does volatility affect stability?","Keep the grid of the lecture example and increase σ from 30% to 50%. Is FTCS still stable? Explain with the rule k ≤ 1/(σ²(Nₓ − 1)² + r).","finitediff.html"],
+  ["Which scheme converges fastest?","Open “Convergence”. Read off the order of BTCS and Crank–Nicolson from the table. Why does BTCS only reach order 1 when Nₜ = Nₓ?","finitediff.html#conv"],
+  ["Why does the error stop decreasing?","On the finest grids of the convergence table the error stalls. Increase L from 10 to 20 and explain what you see.","finitediff.html#conv"],
+  ["What goes wrong for a digital option?","Choose “Digital: CN wiggles”. Look at the price and the Delta near the strike, then tick “Start Crank–Nicolson with 2 implicit steps”.","finitediff.html"]
  ]
 };
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

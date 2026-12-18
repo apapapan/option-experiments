@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finite difference lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#ffffff; --ink:#1d2430; --muted:#5b6675; --rule:#d6e6f3; --panel:#eef6fd;
+  --cyan:#0076C2; --bar:#0076C2; --focus:#0076C2; --grid:#e7edf3; --bad:#b3261e; --good:#2e7d4f; --warn:#9a6700;
+  --ftcs:#C8641E; --btcs:#0076C2; --cn:#6a4c9c; --exact:#1d2430;
+  color-scheme: light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+    --cyan:#4db2ff; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80; --good:#6fcf97; --warn:#f2c14e;
+    --ftcs:#f09a5a; --btcs:#4db2ff; --cn:#b49be0; --exact:#e4ecf4;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+  --cyan:#4db2ff; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80; --good:#6fcf97; --warn:#f2c14e;
+  --ftcs:#f09a5a; --btcs:#4db2ff; --cn:#b49be0; --exact:#e4ecf4;
+  color-scheme: dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Source Sans 3","Source Sans Pro","Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45}
+.m{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-style:italic}
+.app{display:grid;grid-template-columns:14px minmax(290px,340px) 1fr;min-height:100vh}
+.bar{background:var(--bar)}
+aside{border-right:1px solid var(--rule);padding:22px 22px 28px}
+main{padding:22px 26px 32px;min-width:0}
+h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:1.55rem;line-height:1.2;margin:0 0 4px;color:var(--cyan)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
+.param{margin-bottom:12px}
+.param label,.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.95rem}
+.param .name{font-weight:600}
+input[type=number],select{font:inherit;font-size:.92rem;padding:2px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:5.6em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--cyan);margin:6px 0 0}
+input[type=checkbox]{accent-color:var(--cyan);width:16px;height:16px}
+.hint{font-size:.82rem;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer}
+.btn.primary{background:var(--cyan);color:var(--bg)}
+.btn.sm{padding:3px 10px;font-size:.85rem}
+.btn[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.schemes{display:grid;gap:6px}
+.schemes label{display:flex;align-items:center;gap:8px;font-size:.95rem}
+.sw{display:inline-block;width:18px;height:3px;border-radius:2px}
+.gridinfo{font-size:.88rem;color:var(--muted);font-variant-numeric:tabular-nums;margin:2px 0 8px}
+.stab{border-left:4px solid var(--good);background:var(--panel);padding:8px 10px;font-size:.88rem;margin-top:8px}
+.stab.bad{border-left-color:var(--bad)}.stab.mid{border-left-color:var(--warn)}
+.stab b{display:block;margin-bottom:2px}
+.stab .k{font-variant-numeric:tabular-nums}
+.tabs{display:flex;flex-wrap:wrap;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
+.tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--cyan);border-bottom-color:var(--cyan)}
+.readout{background:var(--panel);border-left:4px solid var(--cyan);padding:10px 14px;margin:0 0 14px;overflow-x:auto}
+.readout table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout th,.readout td{padding:2px 16px 2px 0;text-align:right;font-weight:400}
+.readout th:first-child,.readout td:first-child{text-align:left}
+.readout th{color:var(--muted);font-size:.85rem}
+.readout td{font-size:1rem}
+.readout .bad{color:var(--bad);font-weight:700}
+.plot{width:100%}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 8px;font-size:.92rem;color:var(--muted)}
+.playrow{display:flex;align-items:center;gap:12px;margin:4px 0 6px}
+.playrow input[type=range]{flex:1;margin:0}
+.playrow output{font-variant-numeric:tabular-nums;min-width:13em;text-align:right;color:var(--muted);font-size:.9rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two .plot{height:380px}
+.note{font-size:.9rem;color:var(--muted);max-width:80ch;margin:10px 0 0}
+.note p{margin:0 0 6px}
+.cmp{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+.cmp th,.cmp td{padding:4px 14px;border-bottom:1px solid var(--rule);text-align:right;white-space:nowrap}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp caption{text-align:left;font-weight:700;padding-bottom:6px}
+.tablewrap{overflow-x:auto}
+.status{font-size:.9rem;color:var(--muted);margin:6px 0}
+.home{display:inline-block;font-size:.9rem;font-weight:600;color:var(--cyan);text-decoration:none;margin-bottom:10px}
+.home:hover{text-decoration:underline}
+[hidden]{display:none !important}
+@media (max-width:900px){
+  .app{grid-template-columns:8px 1fr}
+  aside{grid-column:2;border-right:0;border-bottom:1px solid var(--rule)}
+  main{grid-column:2;padding:18px 14px 28px}
+  .bar{grid-row:1 / span 2}
+  .two{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar" aria-hidden="true"></div>
+  <aside aria-label="Settings">
+    <a class="home" id="home" href="./" hidden>← All experiments</a>
+    <h1>Finite difference lab</h1>
+    <p class="sub">Solve the Black–Scholes PDE on a grid with the explicit (FTCS), implicit (BTCS) and Crank–Nicolson schemes, and compare with the Black–Scholes formula.</p>
+
+    <fieldset>
+      <legend>Examples</legend>
+      <div class="btns">
+        <button type="button" class="btn sm" data-preset="lecture">Lecture example</button>
+        <button type="button" class="btn sm" data-preset="edge">FTCS starts to break</button>
+        <button type="button" class="btn sm" data-preset="unstable">FTCS unstable</button>
+        <button type="button" class="btn sm" data-preset="digital">Digital: CN wiggles</button>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Option</legend>
+      <select id="type" aria-label="Option type" style="width:100%">
+        <option value="put">European put: (K − S)⁺</option>
+        <option value="call">European call: (S − K)⁺</option>
+        <option value="dcall">Digital call: pays 1 if S &gt; K</option>
+      </select>
+      <div class="param" style="margin-top:12px"><label for="K"><span><span class="name">Strike</span> <span class="m">K</span></span><input id="K" type="number" step="0.5" min="0.5" max="100"></label></div>
+      <div class="param"><label for="T"><span><span class="name">Maturity</span> <span class="m">T</span> (years)</span><input id="T" type="number" step="0.05" min="0.05" max="5"></label></div>
+      <div class="param">
+        <label for="sigma-n"><span><span class="name">Volatility</span> <span class="m">σ</span> (%)</span><input id="sigma-n" type="number" min="5" max="80" step="1"></label>
+        <input id="sigma" type="range" min="5" max="80" step="1" aria-label="Volatility in percent">
+      </div>
+      <div class="param">
+        <label for="r-n"><span><span class="name">Interest rate</span> <span class="m">r</span> (%)</span><input id="r-n" type="number" min="0" max="15" step="0.5"></label>
+        <input id="r" type="range" min="0" max="15" step="0.5" aria-label="Interest rate in percent">
+      </div>
+      <div class="param"><label for="S0"><span><span class="name">Spot price for the table</span> <span class="m">S</span><sub>0</sub></span><input id="S0" type="number" step="0.5" min="0"></label></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Grid</legend>
+      <div class="param"><label for="L"><span><span class="name">Upper end</span> <span class="m">L</span> (largest <span class="m">S</span>)</span><input id="L" type="number" step="1" min="1"></label></div>
+      <div class="param">
+        <label for="Nx-n"><span><span class="name">Space steps</span> <span class="m">N<sub>x</sub></span></span><input id="Nx-n" type="number" min="10" max="800" step="10"></label>
+        <input id="Nx" type="range" min="10" max="400" step="10" aria-label="Number of space steps">
+      </div>
+      <div class="param">
+        <label for="Nt-n"><span><span class="name">Time steps</span> <span class="m">N<sub>t</sub></span></span><input id="Nt-n" type="number" min="2" max="40000" step="10"></label>
+        <input id="Nt" type="range" min="10" max="1000" step="5" aria-label="Number of time steps">
+      </div>
+      <div class="gridinfo" id="gridinfo"></div>
+      <div class="stab" id="stab" aria-live="polite"></div>
+      <div class="btns"><button type="button" class="btn sm" id="mkstable">Smallest safe N<sub>t</sub> for FTCS</button></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Schemes</legend>
+      <div class="schemes">
+        <label><input type="checkbox" id="use-ftcs"><span class="sw" style="background:var(--ftcs)"></span>FTCS (explicit)</label>
+        <label><input type="checkbox" id="use-btcs"><span class="sw" style="background:var(--btcs)"></span>BTCS (implicit)</label>
+        <label><input type="checkbox" id="use-cn"><span class="sw" style="background:var(--cn)"></span>Crank–Nicolson</label>
+        <label><input type="checkbox" id="smooth"><span>Start Crank–Nicolson with 2 implicit steps</span></label>
+      </div>
+      <div class="btns"><button type="button" class="btn" id="reset">Reset</button></div>
+    </fieldset>
+  </aside>
+
+  <main>
+    <nav class="tabs" aria-label="Views">
+      <a href="#solve" data-view="solve">Solution at t = 0</a>
+      <a href="#steps" data-view="steps">Time stepping</a>
+      <a href="#conv" data-view="conv">Convergence</a>
+    </nav>
+
+    <div class="readout" aria-live="polite"><table>
+      <thead><tr><th>method</th><th id="h-val">value at S₀</th><th>error at S₀</th><th>max. error, 0 &lt; S &lt; 2K</th><th>time steps</th><th>run time</th></tr></thead>
+      <tbody id="ro"></tbody>
+    </table></div>
+
+    <section id="view-solve" aria-label="Solution at t = 0">
+      <div class="ctl" role="group" aria-label="Quantity">
+        <span>Show:</span>
+        <button type="button" class="btn sm" data-q="0">Price</button>
+        <button type="button" class="btn sm" data-q="1">Delta</button>
+        <button type="button" class="btn sm" data-q="2">Gamma</button>
+      </div>
+      <div id="plot-sol" class="plot" style="height:380px"></div>
+      <div id="plot-err" class="plot" style="height:270px"></div>
+      <div class="note">
+        <p>The schemes start from the payoff at maturity and march backwards in time to <span class="m">t</span> = 0 (forward in the time to maturity <span class="m">τ</span> = <span class="m">T</span> − <span class="m">t</span>). Boundary values: call <span class="m">V</span>(0) = 0, <span class="m">V</span>(<span class="m">L</span>) = <span class="m">L</span> − <span class="m">K</span>e<sup>−rτ</sup>; put <span class="m">V</span>(0) = <span class="m">K</span>e<sup>−rτ</sup>, <span class="m">V</span>(<span class="m">L</span>) = 0; digital <span class="m">V</span>(0) = 0, <span class="m">V</span>(<span class="m">L</span>) = e<sup>−rτ</sup>.</p>
+        <p>Delta and Gamma are computed from neighbouring grid values: Δ ≈ (<span class="m">V</span><sub>j+1</sub> − <span class="m">V</span><sub>j−1</sub>)/2<span class="m">h</span> and Γ ≈ (<span class="m">V</span><sub>j+1</sub> − 2<span class="m">V</span><sub>j</sub> + <span class="m">V</span><sub>j−1</sub>)/<span class="m">h</span>². The error plot uses a logarithmic scale.</p>
+      </div>
+    </section>
+
+    <section id="view-steps" aria-label="Time stepping" hidden>
+      <div class="ctl" role="group" aria-label="Scheme shown on the left">
+        <span>Scheme on the left:</span>
+        <button type="button" class="btn sm" data-s="ftcs">FTCS</button>
+        <button type="button" class="btn sm" data-s="btcs">BTCS</button>
+        <button type="button" class="btn sm" data-s="cn">Crank–Nicolson</button>
+      </div>
+      <div class="playrow">
+        <button type="button" class="btn sm" id="play">Play</button>
+        <input type="range" id="snap" min="0" max="120" step="1" aria-label="Time step">
+        <output id="snapout" for="snap"></output>
+      </div>
+      <div class="two">
+        <div id="plot-step" class="plot"></div>
+        <div id="plot-growth" class="plot"></div>
+      </div>
+      <div class="note">
+        <p>Left: the numerical solution after <span class="m">i</span> time steps, against the Black–Scholes value at the same time to maturity. Right: the largest error on the grid after each step, for every selected scheme.</p>
+        <p>When FTCS is unstable, a zigzag (the highest frequency on the grid) appears near <span class="m">S</span> = <span class="m">L</span>, where the coefficient σ²<span class="m">S</span>² is largest, and grows by a fixed factor at every step: a straight line on the logarithmic plot.</p>
+      </div>
+    </section>
+
+    <section id="view-conv" aria-label="Convergence" hidden>
+      <div class="ctl" role="group" aria-label="Time steps for the implicit schemes">
+        <span>Implicit schemes use</span>
+        <button type="button" class="btn sm" data-ratio="1">N<sub>t</sub> = N<sub>x</sub></button>
+        <button type="button" class="btn sm" data-ratio="0.2">N<sub>t</sub> = N<sub>x</sub>/5</button>
+        <span>; FTCS always uses the smallest safe N<sub>t</sub>.</span>
+      </div>
+      <div id="plot-conv" class="plot" style="height:400px"></div>
+      <p class="status" id="conv-status"></p>
+      <div class="tablewrap"><table class="cmp" id="conv-table">
+        <caption>Maximal error for 0 &lt; S &lt; 2K at t = 0, with observed order log₂(e<sub>previous</sub>/e)</caption>
+        <thead></thead><tbody></tbody>
+      </table></div>
+      <div class="note">
+        <p>Each row doubles the number of space steps (with <span class="m">L</span> fixed, so <span class="m">h</span> halves). An error that is 2 times smaller per row means order 1, 4 times smaller means order 2. FTCS needs <span class="m">N<sub>t</sub></span> proportional to <span class="m">N<sub>x</sub></span>², which is why it becomes expensive on fine grids.</p>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ---------- numerics: Black–Scholes formulas and finite difference schemes ---------- */
+// Normal CDF with double-precision accuracy (Hart 1968, as in West 2005)
+function Phi(x){
+  const a=Math.abs(x);let c;
+  if(a>37)c=0;
+  else{
+    const e=Math.exp(-a*a/2);
+    if(a<7.07106781186547){
+      let b=3.52624965998911e-02*a+0.700383064443688;b=b*a+6.37396220353165;b=b*a+33.912866078383;b=b*a+112.079291497871;b=b*a+221.213596169931;b=b*a+220.206867912376;c=e*b;
+      b=8.83883476483184e-02*a+1.75566716318264;b=b*a+16.064177579207;b=b*a+86.7807322029461;b=b*a+296.564248779674;b=b*a+637.333633378831;b=b*a+793.826512519948;b=b*a+440.413735824752;c=c/b;
+    }else{let b=a+0.65;b=a+4/b;b=a+3/b;b=a+2/b;b=a+1/b;c=e/b/2.506628274631;}
+  }
+  return x>0?1-c:c;
+}
+const phi=x=>Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI);
+
+function payoff(type,S,K){
+  if(type==="call")return Math.max(S-K,0);
+  if(type==="put")return Math.max(K-S,0);
+  return S>K?1:0; // digital call
+}
+// exact value, delta and gamma at time to maturity tau
+function exact(type,S,K,r,s,tau){
+  if(tau<=0){
+    const v=payoff(type,S,K);
+    const d=type==="call"?(S>K?1:0):type==="put"?(S<K?-1:0):0;
+    return [v,d,0];
+  }
+  const D=Math.exp(-r*tau),st=s*Math.sqrt(tau);
+  if(S<=0){
+    if(type==="call")return [0,0,0];
+    if(type==="put")return [K*D,-1,0];
+    return [0,0,0];
+  }
+  const d1=(Math.log(S/K)+(r+0.5*s*s)*tau)/st,d2=d1-st;
+  if(type==="call")return [S*Phi(d1)-K*D*Phi(d2),Phi(d1),phi(d1)/(S*st)];
+  if(type==="put")return [K*D*Phi(-d2)-S*Phi(-d1),Phi(d1)-1,phi(d1)/(S*st)];
+  return [D*Phi(d2),D*phi(d2)/(S*st),-D*phi(d2)*d1/(S*S*st*st)];
+}
+// boundary values at S=0 and S=L
+function bcs(type,K,r,L,tau){
+  const D=Math.exp(-r*tau);
+  if(type==="call")return [0,L-K*D];
+  if(type==="put")return [K*D,0];
+  return [0,D];
+}
+
+/* theta-scheme on S_j = j h, j = 0..Nx, marching in tau = T - t.
+   theta = 0: FTCS, 1: BTCS, 1/2: Crank–Nicolson. smooth: first two steps implicit (Rannacher).
+   Returns the final grid values and nSnap+1 snapshots for the time-stepping view. */
+function solveScheme(p,theta,smooth,nSnap){
+  const {type,K,r,s,T,L,Nx,Nt}=p,h=L/Nx,k=T/Nt,n=Nx-1;
+  const a=new Float64Array(Nx+1),b=new Float64Array(Nx+1),c=new Float64Array(Nx+1);
+  for(let j=1;j<Nx;j++){a[j]=0.5*s*s*j*j-0.5*r*j;b[j]=-s*s*j*j-r;c[j]=0.5*s*s*j*j+0.5*r*j;}
+  let V=new Float64Array(Nx+1),W=new Float64Array(Nx+1);
+  for(let j=0;j<=Nx;j++)V[j]=payoff(type,j*h,K);
+  const rhs=new Float64Array(n),cp=new Float64Array(n),dp=new Float64Array(n);
+  const snapAt=new Set();const snaps=[];
+  if(nSnap){for(let q=0;q<=nSnap;q++)snapAt.add(Math.round(q*Nt/nSnap));}
+  if(snapAt.has(0))snaps.push({i:0,V:Float64Array.from(V)});
+  let blown=false;
+  for(let i=1;i<=Nt;i++){
+    const th=(smooth&&theta>0&&i<=2)?1:theta,tau=i*k;
+    const [lo,hi]=bcs(type,K,r,L,tau);
+    for(let j=1;j<Nx;j++)rhs[j-1]=V[j]+(1-th)*k*(a[j]*V[j-1]+b[j]*V[j]+c[j]*V[j+1]);
+    W[0]=lo;W[Nx]=hi;
+    if(th===0){for(let j=1;j<Nx;j++)W[j]=rhs[j-1];}
+    else{
+      rhs[0]+=th*k*a[1]*lo;rhs[n-1]+=th*k*c[Nx-1]*hi;
+      // Thomas algorithm for -th k a_j V_{j-1} + (1 - th k b_j) V_j - th k c_j V_{j+1} = rhs
+      for(let m=0;m<n;m++){
+        const j=m+1,lw=-th*k*a[j],dg=1-th*k*b[j],up=-th*k*c[j];
+        const den=m===0?dg:dg-lw*cp[m-1];
+        cp[m]=up/den;dp[m]=(rhs[m]-(m===0?0:lw*dp[m-1]))/den;
+      }
+      W[Nx-1]=dp[n-1];
+      for(let m=n-2;m>=0;m--)W[m+1]=dp[m]-cp[m]*W[m+2];
+    }
+    const t=V;V=W;W=t;
+    if(snapAt.has(i))snaps.push({i,V:Float64Array.from(V)});
+    if(!blown&&!Number.isFinite(V[Nx>>1]))blown=true;
+  }
+  return {V,snaps,h,k,blown};
+}
+
+/* FTCS stability: sufficient rule (all weights of the update are >= 0) and
+   the sharp limit from the most negative eigenvalue of the matrix A (k <= 2/|lambda_min|). */
+function ftcsLimits(p){
+  const {r,s,Nx,T}=p;
+  const kSafe=1/(s*s*(Nx-1)*(Nx-1)+r);
+  // symmetrise the tridiagonal matrix and bisect with Sturm sequences
+  const n=Nx-1,d=new Float64Array(n),e2=new Float64Array(n);let ok=true;
+  for(let m=0;m<n;m++){const j=m+1;d[m]=-s*s*j*j-r;
+    if(m>0){const prod=(0.5*s*s*j*j-0.5*r*j)*(0.5*s*s*(j-1)*(j-1)+0.5*r*(j-1));if(prod<=0){ok=false;}e2[m]=prod;}}
+  let kSharp=null;
+  if(ok&&n>0){
+    const count=x=>{let cnt=0,q=d[0]-x;if(q<0)cnt++;for(let m=1;m<n;m++){q=d[m]-x-e2[m]/(q===0?1e-300:q);if(q<0)cnt++;}return cnt;};
+    let lo=-2*(s*s*Nx*Nx+r)-1,hi=0;
+    for(let it=0;it<80;it++){const mid=0.5*(lo+hi);if(count(mid)>=1)hi=mid;else lo=mid;}
+    kSharp=2/Math.abs(0.5*(lo+hi));
+  }
+  return {kSafe,kSharp,NtSafe:Math.ceil(T/kSafe-1e-9),NtSharp:kSharp?Math.ceil(T/kSharp-1e-9):null};
+}
+
+function interp(V,h,S){
+  const x=S/h,j=Math.min(Math.max(Math.floor(x),0),V.length-2),w=x-j;
+  return (1-w)*V[j]+w*V[j+1];
+}
+if(typeof module!=="undefined")module.exports={Phi,exact,solveScheme,ftcsLimits,interp,payoff};
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const css=v=>getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const font=()=>({family:"Source Sans 3, Segoe UI, Helvetica, Arial, sans-serif",size:13,color:css("--ink")});
+const cfg={displayModeBar:false,responsive:true};
+const NAMES={ftcs:"FTCS",btcs:"BTCS",cn:"Crank–Nicolson"},THETA={ftcs:0,btcs:1,cn:0.5};
+const DEF={type:"put",K:4,T:1,sigma:30,r:3,S0:4,L:10,Nx:50,Nt:500,ftcs:true,btcs:true,cn:true,smooth:false};
+const PRESETS={
+  lecture:{...DEF},
+  edge:{...DEF,Nt:160},
+  unstable:{...DEF,Nt:150},
+  digital:{...DEF,type:"dcall",T:0.25,Nx:400,Nt:10,ftcs:false,btcs:true,cn:true,smooth:false}
+};
+const st={...DEF,q:0,show:"ftcs",ratio:1,snap:120};
+const SNAPS=120;
+const fmt=(x,d=4)=>!Number.isFinite(x)?"overflow":(Math.abs(x)>=1e5||(Math.abs(x)<1e-3&&x!==0))?x.toExponential(2):x.toFixed(d);
+const fe=x=>!Number.isFinite(x)?"overflow":x.toExponential(2);
+
+/* ---------- inputs ---------- */
+const pairs=[["sigma","sigma-n"],["r","r-n"],["Nx","Nx-n"],["Nt","Nt-n"]];
+function sync(){
+  $("type").value=st.type;$("K").value=st.K;$("T").value=st.T;$("S0").value=st.S0;$("L").value=st.L;
+  for(const [a,b] of pairs){$(a).value=st[a];$(b).value=st[a];}
+  for(const s of ["ftcs","btcs","cn"])$("use-"+s).checked=st[s];
+  $("smooth").checked=st.smooth;
+  document.querySelectorAll("[data-q]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.q===st.q)));
+  document.querySelectorAll("[data-s]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.s===st.show)));
+  document.querySelectorAll("[data-ratio]").forEach(b=>b.setAttribute("aria-pressed",String(+b.dataset.ratio===st.ratio)));
+}
+const clamp=(x,a,b)=>Math.min(Math.max(x,a),b);
+function num(id,lo,hi,dflt){const v=parseFloat($(id).value);return Number.isFinite(v)?clamp(v,lo,hi):dflt;}
+function readAll(){
+  st.type=$("type").value;st.K=num("K",0.5,100,st.K);st.T=num("T",0.05,5,st.T);st.S0=num("S0",0,1e4,st.S0);
+  st.L=Math.max(num("L",1,1e4,st.L),st.K*1.2);
+}
+$("type").addEventListener("change",()=>{readAll();changed();});
+for(const id of ["K","T","S0","L"])$(id).addEventListener("change",()=>{readAll();sync();changed();});
+const lim={sigma:[5,80],r:[0,15],Nx:[10,800],Nt:[2,40000]};
+for(const [a,b] of pairs){
+  $(a).addEventListener("input",()=>{st[a]=+$(a).value;$(b).value=st[a];changed();});
+  $(b).addEventListener("change",()=>{let v=parseFloat($(b).value);if(!Number.isFinite(v))v=st[a];
+    v=clamp(v,...lim[a]);if(a==="Nx"||a==="Nt")v=Math.round(v);st[a]=v;$(b).value=v;$(a).value=v;changed();});
+}
+for(const s of ["ftcs","btcs","cn"])$("use-"+s).addEventListener("change",()=>{st[s]=$("use-"+s).checked;changed();});
+$("smooth").addEventListener("change",()=>{st.smooth=$("smooth").checked;changed();});
+document.querySelectorAll("[data-preset]").forEach(b=>b.addEventListener("click",()=>{Object.assign(st,PRESETS[b.dataset.preset]);
+  if(b.dataset.preset==="digital")st.show="cn";else if(b.dataset.preset!=="lecture")st.show="ftcs";
+  st.snap=SNAPS;sync();changed();}));
+$("reset").addEventListener("click",()=>{Object.assign(st,DEF,{q:0,show:"ftcs",snap:SNAPS});sync();changed();});
+$("mkstable").addEventListener("click",()=>{const l=ftcsLimits(P());st.Nt=Math.min(l.NtSafe,40000);sync();changed();});
+document.querySelectorAll("[data-q]").forEach(b=>b.addEventListener("click",()=>{st.q=+b.dataset.q;sync();schedule();}));
+document.querySelectorAll("[data-s]").forEach(b=>b.addEventListener("click",()=>{st.show=b.dataset.s;sync();schedule();}));
+document.querySelectorAll("[data-ratio]").forEach(b=>b.addEventListener("click",()=>{st.ratio=+b.dataset.ratio;sync();convDirty=true;schedule();}));
+$("snap").addEventListener("input",()=>{st.snap=+$("snap").value;stopPlay();schedule();});
+
+/* ---------- views ---------- */
+const view=()=>{const h=location.hash.slice(1);return ["solve","steps","conv"].includes(h)?h:"solve";};
+function applyView(){const v=view();
+  for(const x of ["solve","steps","conv"])$("view-"+x).hidden=x!==v;
+  document.querySelectorAll(".tabs a").forEach(a=>a.setAttribute("aria-current",a.dataset.view===v?"page":"false"));
+  schedule(true);}
+window.addEventListener("hashchange",applyView);
+
+/* ---------- play ---------- */
+let timer=null;
+function stopPlay(){if(timer){clearInterval(timer);timer=null;$("play").textContent="Play";}}
+$("play").addEventListener("click",()=>{
+  if(timer){stopPlay();return;}
+  if(st.snap>=SNAPS)st.snap=0;
+  $("play").textContent="Pause";
+  timer=setInterval(()=>{st.snap=Math.min(st.snap+1,SNAPS);$("snap").value=st.snap;schedule();if(st.snap>=SNAPS)stopPlay();},70);
+});
+
+/* ---------- computing ---------- */
+const P=()=>({type:st.type,K:st.K,r:st.r/100,s:st.sigma/100,T:st.T,L:st.L,Nx:st.Nx,Nt:st.Nt});
+let res=null,convDirty=true,conv=null;
+function changed(){res=null;convDirty=true;stopPlay();schedule();}
+function compute(){
+  const p=P(),out={p,runs:{}};
+  for(const s of ["ftcs","btcs","cn"]){
+    if(!st[s])continue;
+    const t0=performance.now();
+    const R=solveScheme(p,THETA[s],s==="cn"&&st.smooth,SNAPS);
+    R.ms=performance.now()-t0;out.runs[s]=R;
+  }
+  out.lim=ftcsLimits(p);
+  return out;
+}
+// value, delta, gamma from the grid at index j
+function gridQ(V,h,j,q){
+  if(q===0)return V[j];
+  if(j<=0||j>=V.length-1)return NaN;
+  return q===1?(V[j+1]-V[j-1])/(2*h):(V[j+1]-2*V[j]+V[j-1])/(h*h);
+}
+function maxErr(V,h,p,tau,whole){
+  let e=0;const jmax=whole?V.length-2:Math.min(V.length-2,Math.floor(2*p.K/h));
+  for(let j=1;j<=jmax;j++){const d=Math.abs(V[j]-exact(p.type,j*h,p.K,p.r,p.s,tau)[0]);if(!(d<=e))e=Number.isFinite(d)?d:Infinity;}
+  return e;
+}
+
+/* ---------- side panel ---------- */
+function renderSide(r){
+  const p=r.p,h=p.L/p.Nx,k=p.T/p.Nt,l=r.lim;
+  $("gridinfo").innerHTML="<span class='m'>h</span> = "+(+h.toPrecision(3))+", &nbsp;<span class='m'>k</span> = "+(+k.toPrecision(3));
+  const box=$("stab");box.className="stab";
+  let html;
+  const safeTxt="Safe rule (all FTCS weights ≥ 0): <span class='k'>k ≤ 1/(σ²(N<sub>x</sub>−1)² + r) = "+(+l.kSafe.toPrecision(3))+"</span>, i.e. N<sub>t</sub> ≥ "+l.NtSafe+".";
+  const sharpTxt=l.kSharp?" Exact limit: N<sub>t</sub> ≥ "+l.NtSharp+".":"";
+  if(k<=l.kSafe*(1+1e-12)){html="<b>FTCS is stable</b>"+safeTxt+sharpTxt;}
+  else if(l.kSharp&&k<=l.kSharp*(1+1e-12)){box.classList.add("mid");html="<b>FTCS is stable, but only just</b>Some weights are negative, yet errors do not grow. "+safeTxt+sharpTxt;}
+  else{box.classList.add("bad");html="<b>FTCS is unstable</b>Errors grow at every step. "+safeTxt+sharpTxt;}
+  box.innerHTML=html;
+}
+
+/* ---------- readout ---------- */
+function renderReadout(r){
+  const p=r.p,ex=exact(p.type,st.S0,p.K,p.r,p.s,p.T)[0];
+  let rows="<tr><td>Black–Scholes formula</td><td>"+fmt(ex)+"</td><td>–</td><td>–</td><td>–</td><td>–</td></tr>";
+  for(const s of ["ftcs","btcs","cn"]){
+    const R=r.runs[s];if(!R)continue;
+    const v=st.S0<=p.L?interp(R.V,R.h,st.S0):NaN,e=Math.abs(v-ex),me=maxErr(R.V,R.h,p,p.T);
+    const bad=!(me<1);
+    const lbl=NAMES[s]+(s==="cn"&&st.smooth?" (smoothed start)":"");
+    rows+="<tr><td><span class='sw' style='background:var(--"+s+");margin-right:6px;vertical-align:middle'></span>"+lbl+"</td><td>"+fmt(v)+"</td><td>"+fe(e)+"</td><td"+(bad?" class='bad'":"")+">"+fe(me)+"</td><td>"+p.Nt.toLocaleString("en")+"</td><td>"+(R.ms<1?"< 1":R.ms.toFixed(0))+" ms</td></tr>";
+  }
+  if(st.S0>p.L)rows+="<tr><td colspan='6' class='bad'>S₀ lies outside the grid [0, L].</td></tr>";
+  $("ro").innerHTML=rows;
+}
+
+/* ---------- plots ---------- */
+function baseLayout(title){
+  return {margin:{l:62,r:16,t:56,b:46},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font(),
+    title:{text:title,font:{size:14},y:0.98,yanchor:"top",x:0,xanchor:"left"},
+    legend:{orientation:"h",x:0,y:1.0,yanchor:"bottom",font:{size:12}},
+    xaxis:{gridcolor:css("--grid"),zerolinecolor:css("--muted")},yaxis:{gridcolor:css("--grid"),zerolinecolor:css("--muted")}};
+}
+function renderSolve(r){
+  const p=r.p,q=st.q,xmax=Math.min(p.L,2.5*p.K),M=400;
+  const xs=[],ys=[];for(let i=0;i<=M;i++){const S=xmax*i/M;xs.push(S);ys.push(exact(p.type,S,p.K,p.r,p.s,p.T)[q]);}
+  const traces=[{x:xs,y:ys,mode:"lines",name:"Black–Scholes formula",line:{color:css("--exact"),width:2.5},opacity:0.55}];
+  if(q===0){const py=xs.map(S=>payoff(p.type,S,p.K));traces.push({x:xs,y:py,mode:"lines",name:"payoff",line:{color:css("--muted"),width:1.2,dash:"dash"},hoverinfo:"skip"});}
+  const errT=[];let outside=[];
+  let lo=Math.min(...ys),hi=Math.max(...ys);if(q===0){lo=Math.min(lo,0);}
+  const span=(hi-lo)||1;lo-=0.12*span;hi+=0.15*span;
+  for(const s of ["ftcs","btcs","cn"]){
+    const R=r.runs[s];if(!R)continue;
+    const gx=[],gy=[],ex=[],ey=[];let big=0;
+    for(let j=0;j<=p.Nx;j++){const S=j*R.h;if(S>xmax+1e-12)break;
+      const v=gridQ(R.V,R.h,j,q);if(Number.isNaN(v)&&q>0)continue;
+      gx.push(S);gy.push(Number.isFinite(v)?v:null);if(!(Math.abs(v)<=big))big=Number.isFinite(v)?Math.max(big,Math.abs(v)):Infinity;
+      const d=Math.abs(v-exact(p.type,S,p.K,p.r,p.s,p.T)[q]);
+      if(S>0){ex.push(S);ey.push(Number.isFinite(d)&&d>1e-14?d:null);}
+    }
+    if(gy.some(v=>v===null||v<lo||v>hi))outside.push(NAMES[s]+" (largest |value| "+(Number.isFinite(big)?big.toExponential(1):"overflow")+")");
+    const dense=gx.length>120;
+    traces.push({x:gx,y:gy,mode:dense?"lines":"lines+markers",name:NAMES[s],line:{color:css("--"+s),width:1.6},marker:{size:4},hovertemplate:"S = %{x:.3f}<br>"+NAMES[s]+": %{y:.5f}<extra></extra>"});
+    errT.push({x:ex,y:ey,mode:"lines",name:NAMES[s],line:{color:css("--"+s),width:1.6},hovertemplate:"S = %{x:.3f}<br>error %{y:.2e}<extra></extra>"});
+  }
+  const qn=["Price","Delta","Gamma"][q];
+  const L1=baseLayout(qn+" at t = 0 (T = "+p.T+")");
+  L1.xaxis.title={text:"S"};L1.xaxis.range=[0,xmax];L1.yaxis.title={text:qn.toLowerCase()};L1.yaxis.range=[lo,hi];
+  L1.shapes=[{type:"line",x0:p.K,x1:p.K,y0:0,y1:1,yref:"paper",line:{color:css("--muted"),width:1,dash:"dot"}}];
+  if(outside.length)L1.annotations=[{xref:"paper",yref:"paper",x:0.26,y:0.98,xanchor:"left",yanchor:"top",showarrow:false,align:"left",
+    text:"Leaves the plot: "+outside.join(", "),font:{color:css("--bad"),size:12},bgcolor:css("--bg")}];
+  Plotly.react("plot-sol",traces,L1,cfg);
+  const L2=baseLayout("Error |numerical − exact| ("+qn.toLowerCase()+")");
+  L2.margin.t=40;L2.showlegend=false;L2.xaxis.title={text:"S"};L2.xaxis.range=[0,xmax];L2.yaxis.type="log";
+  const all=errT.flatMap(t=>t.y).filter(v=>v!==null&&Number.isFinite(v));
+  if(all.length){const hiE=Math.log10(Math.max(...all)),loE=Math.log10(Math.min(...all));L2.yaxis.range=[Math.max(loE,hiE-8)-0.3,hiE+0.5];}L2.yaxis.title={text:"error"};L2.yaxis.exponentformat="power";
+  Plotly.react("plot-err",errT.length?errT:[{x:[],y:[]}],L2,cfg);
+}
+function renderSteps(r){
+  const p=r.p;let s=st.show;
+  if(!r.runs[s]){s=["ftcs","btcs","cn"].find(x=>r.runs[x]);}
+  $("snap").value=st.snap;
+  if(!s){Plotly.purge("plot-step");$("plot-step").textContent="Select at least one scheme.";return;}
+  const R=r.runs[s],sn=R.snaps[Math.min(st.snap,R.snaps.length-1)],tau=sn.i*R.k;
+  $("snapout").textContent="step "+sn.i+" of "+p.Nt+",  τ = "+tau.toFixed(3);
+  const xs=[],ys=[],gy=[],gx=[];
+  for(let j=0;j<=p.Nx;j++){const S=j*R.h;gx.push(S);gy.push(Number.isFinite(sn.V[j])?sn.V[j]:null);}
+  for(let i=0;i<=300;i++){const S=p.L*i/300;xs.push(S);ys.push(exact(p.type,S,p.K,p.r,p.s,tau)[0]);}
+  let lo=Math.min(0,...ys),hi=Math.max(...ys);const span=(hi-lo)||1;lo-=0.15*span;hi+=0.2*span;
+  const L1=baseLayout(NAMES[s]+" after "+sn.i+" steps");
+  L1.xaxis.title={text:"S"};L1.xaxis.range=[0,p.L];L1.yaxis.title={text:"value"};L1.yaxis.range=[lo,hi];
+  const big=gy.reduce((m,v)=>v===null?Infinity:Math.max(m,Math.abs(v)),0);
+  if(gy.some(v=>v===null||v<lo||v>hi))L1.annotations=[{xref:"paper",yref:"paper",x:0.98,y:0.98,xanchor:"right",yanchor:"top",showarrow:false,
+    text:"values leave the plot: largest |V| = "+(Number.isFinite(big)?big.toExponential(1):"overflow"),font:{color:css("--bad"),size:12},bgcolor:css("--bg")}];
+  Plotly.react("plot-step",[
+    {x:xs,y:ys,mode:"lines",name:"Black–Scholes at τ",line:{color:css("--exact"),width:2.5},opacity:0.55},
+    {x:gx,y:gy,mode:p.Nx>120?"lines":"lines+markers",name:NAMES[s],line:{color:css("--"+s),width:1.6},marker:{size:4}}
+  ],L1,cfg);
+  // error growth for all schemes at the snapshot levels
+  const tr=[];let cur=null;
+  for(const x of ["ftcs","btcs","cn"]){
+    const Rx=r.runs[x];if(!Rx)continue;
+    const ii=[],ee=[];
+    for(const z of Rx.snaps){if(z.i===0)continue;ii.push(z.i);const e=maxErr(z.V,Rx.h,p,z.i*Rx.k,true);ee.push(Number.isFinite(e)&&e>0?e:null);}
+    tr.push({x:ii,y:ee,mode:"lines",name:NAMES[x],line:{color:css("--"+x),width:2},hovertemplate:"step %{x}<br>max error %{y:.2e}<extra></extra>"});
+    if(x===s&&sn.i>0){const e=maxErr(sn.V,Rx.h,p,tau,true);if(Number.isFinite(e)&&e>0)cur={x:[sn.i],y:[e]};}
+  }
+  if(cur)tr.push({...cur,mode:"markers",name:"current step",marker:{color:css("--"+s),size:10,line:{color:css("--bg"),width:2}},showlegend:false,hoverinfo:"skip"});
+  const L2=baseLayout("Largest error on the whole grid, 0 < S < L");
+  L2.xaxis.title={text:"time step i"};L2.xaxis.range=[0,p.Nt];L2.yaxis.type="log";L2.yaxis.title={text:"max. error"};L2.yaxis.exponentformat="power";
+  Plotly.react("plot-growth",tr,L2,cfg);
+}
+
+/* ---------- convergence ---------- */
+function computeConv(){
+  const p0=P(),out={levels:[],rows:[],note:""};
+  const NXS=[20,40,80,160,320,640];
+  const errAt=(R,p)=>maxErr(R.V,R.h,p,p.T);
+  let skipped=false;
+  for(const Nx of NXS){
+    const row={Nx};
+    for(const s of ["ftcs","btcs","cn"]){
+      if(!st[s])continue;
+      let Nt;
+      if(s==="ftcs"){Nt=ftcsLimits({...p0,Nx}).NtSafe;if(Nt*Nx>6e7){row[s]=null;skipped=true;continue;}}
+      else Nt=Math.max(2,Math.round(Nx*st.ratio));
+      const p={...p0,Nx,Nt},t0=performance.now(),R=solveScheme(p,THETA[s],s==="cn"&&st.smooth,0);
+      row[s]={e:errAt(R,p),Nt,ms:performance.now()-t0};
+    }
+    out.rows.push(row);
+  }
+  const notes=[];
+  if(skipped)notes.push("FTCS is skipped on the finest grids: it would need too many time steps.");
+  const last=out.rows[out.rows.length-1],prev=out.rows[out.rows.length-2];
+  if(["btcs","cn"].some(s=>last[s]&&prev[s]&&Math.log2(prev[s].e/last[s].e)<0.9*(s==="cn"?2:1)-0.3&&last[s].e<1e-3))
+    notes.push("On the finest grids the error no longer decreases at the expected rate: the boundary condition at S = L = "+p0.L+" is not exact, and this error does not shrink when the grid is refined. Increase L to see.");
+  out.note=notes.join(" ");
+  return out;
+}
+function renderConv(){
+  if(convDirty){conv=computeConv();convDirty=false;}
+  const tr=[],xs=conv.rows.map(r=>r.Nx);
+  for(const s of ["ftcs","btcs","cn"]){
+    if(!st[s])continue;
+    tr.push({x:xs,y:conv.rows.map(r=>r[s]?r[s].e:null),mode:"lines+markers",name:NAMES[s],line:{color:css("--"+s),width:2},marker:{size:7},
+      hovertemplate:"N<sub>x</sub> = %{x}<br>error %{y:.2e}<extra></extra>"});
+  }
+  // reference slopes through the first available point
+  const first=tr.find(t=>t.y[0]);
+  if(first){const y0=first.y[0]*1.6;
+    tr.push({x:xs,y:xs.map(x=>y0*xs[0]/x),mode:"lines",name:"slope −1",line:{color:css("--muted"),dash:"dot",width:1.2},hoverinfo:"skip"});
+    tr.push({x:xs,y:xs.map(x=>y0*(xs[0]/x)**2),mode:"lines",name:"slope −2",line:{color:css("--muted"),dash:"dash",width:1.2},hoverinfo:"skip"});}
+  const L=baseLayout("Error at t = 0 as the grid is refined");
+  L.xaxis.type="log";L.yaxis.type="log";L.xaxis.title={text:"space steps Nₓ"};L.yaxis.title={text:"max. error, 0 < S < 2K"};L.yaxis.exponentformat="power";
+  Plotly.react("plot-conv",tr,L,cfg);
+  $("conv-status").textContent=conv.note;
+  const used=["ftcs","btcs","cn"].filter(s=>st[s]);
+  $("conv-table").querySelector("thead").innerHTML="<tr><th>Nₓ</th>"+used.map(s=>"<th>"+NAMES[s]+" error</th><th>order</th><th>Nₜ</th>").join("")+"</tr>";
+  $("conv-table").querySelector("tbody").innerHTML=conv.rows.map((r,i)=>"<tr><td>"+r.Nx+"</td>"+used.map(s=>{
+    const c=r[s];if(!c)return "<td>–</td><td></td><td>–</td>";
+    const pr=i>0&&conv.rows[i-1][s]?Math.log2(conv.rows[i-1][s].e/c.e):null;
+    return "<td>"+fe(c.e)+"</td><td>"+(pr!==null&&Number.isFinite(pr)?pr.toFixed(2):"")+"</td><td>"+c.Nt.toLocaleString("en")+"</td>";}).join("")+"</tr>").join("");
+}
+
+/* ---------- render ---------- */
+let pend=false,rs=false;
+function schedule(r){if(r)rs=true;if(pend)return;pend=true;requestAnimationFrame(render);}
+function render(){
+  pend=false;
+  if(!res)res=compute();
+  renderSide(res);renderReadout(res);
+  if(typeof Plotly==="undefined"){$("plot-sol").textContent="The plotting library did not load. Check your internet connection and reload the page.";return;}
+  const v=view();
+  if(v==="solve")renderSolve(res);else if(v==="steps")renderSteps(res);else renderConv();
+  if(rs){rs=false;({solve:["plot-sol","plot-err"],steps:["plot-step","plot-growth"],conv:["plot-conv"]}[v]).forEach(id=>{try{Plotly.Plots.resize(id);}catch(e){}});}
+}
+const mq=window.matchMedia("(prefers-color-scheme: dark)");if(mq.addEventListener)mq.addEventListener("change",()=>schedule());
+if(/github\.io$/.test(location.hostname)||location.protocol==="file:")$("home").hidden=false;
+sync();applyView();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>schedule(true));
+}
+</script>
+</body>
+</html>
