@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Implied volatility lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Source+Sans+3:wght@400;600;700&family=Source+Serif+4:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/plotly.js/2.27.0/plotly.min.js"></script>
+<style>
+:root{
+  --bg:#ffffff; --ink:#1d2430; --muted:#5b6675; --rule:#d6e6f3; --panel:#eef6fd;
+  --cyan:#0076C2; --put:#C8641E; --bar:#0076C2; --focus:#0076C2; --grid:#e7edf3; --bad:#b3261e;
+  color-scheme: light; box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+    --cyan:#4db2ff; --put:#f09a5a; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1923; --ink:#e4ecf4; --muted:#9aa9b9; --rule:#22384c; --panel:#152536;
+  --cyan:#4db2ff; --put:#f09a5a; --bar:#0076C2; --focus:#4db2ff; --grid:#1f3042; --bad:#ff8a80;
+  color-scheme: dark;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"Source Sans 3","Source Sans Pro","Segoe UI",Helvetica,Arial,sans-serif;font-size:16px;line-height:1.45}
+.m{font-family:"Source Serif 4",Georgia,"Times New Roman",serif;font-style:italic}
+.app{display:grid;grid-template-columns:14px minmax(290px,340px) 1fr;min-height:100vh}
+.bar{background:var(--bar)}
+aside{border-right:1px solid var(--rule);padding:22px 22px 28px}
+main{padding:22px 26px 32px;min-width:0}
+h1{font-family:"Source Serif 4",Georgia,serif;font-weight:600;font-size:1.55rem;line-height:1.2;margin:0 0 4px;color:var(--cyan)}
+.sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
+fieldset{border:0;margin:0 0 18px;padding:0}
+legend{font-weight:700;font-size:.95rem;margin-bottom:8px;padding:0}
+.seg{display:flex;border:1px solid var(--cyan);border-radius:6px;overflow:hidden}
+.seg button{flex:1;border:0;background:transparent;color:var(--cyan);font:inherit;font-weight:600;padding:6px 8px;cursor:pointer}
+.seg button+button{border-left:1px solid var(--cyan)}
+.seg button[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.param{margin-bottom:12px}
+.param label,.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:.95rem}
+.param .name{font-weight:600}
+input[type=number],select{font:inherit;font-size:.92rem;padding:2px 6px;border:1px solid var(--rule);border-radius:4px;background:var(--bg);color:var(--ink)}
+input[type=number]{width:5.6em;text-align:right}
+input[type=range]{width:100%;accent-color:var(--cyan);margin:6px 0 0}
+input[type=checkbox]{accent-color:var(--cyan)}
+.hint{font-size:.82rem;color:var(--muted)}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.btn{font:inherit;font-size:.9rem;font-weight:600;padding:6px 12px;border-radius:6px;border:1px solid var(--cyan);background:transparent;color:var(--cyan);cursor:pointer}
+.btn.primary{background:var(--cyan);color:var(--bg)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--rule);margin:0 0 14px}
+.tabs a{padding:8px 14px;text-decoration:none;color:var(--muted);font-weight:600;border-bottom:3px solid transparent;margin-bottom:-1px}
+.tabs a[aria-current="page"]{color:var(--cyan);border-bottom-color:var(--cyan)}
+.readout{background:var(--panel);border-left:4px solid var(--cyan);padding:10px 14px;margin:0 0 14px;overflow-x:auto}
+.readout table{border-collapse:collapse;font-variant-numeric:tabular-nums;white-space:nowrap}
+.readout th,.readout td{padding:2px 16px 2px 0;text-align:left;font-weight:400}
+.readout th{color:var(--muted);font-size:.85rem}
+.readout td{font-size:1.02rem}
+.readout .em{font-weight:700;color:var(--cyan)}
+.plot{width:100%}
+.playrow{display:flex;align-items:center;gap:12px;margin:4px 0 6px}
+.playrow input[type=range]{flex:1;margin:0}
+.playrow output{font-variant-numeric:tabular-nums;min-width:8.5em;text-align:right;color:var(--muted);font-size:.9rem}
+.manyctl{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-bottom:12px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.two .plot{height:360px}
+.note{font-size:.9rem;color:var(--muted);max-width:78ch;margin:10px 0 0}
+.note p{margin:0 0 6px}
+.status{font-size:.9rem;color:var(--muted)}
+.cmp{border-collapse:collapse;font-variant-numeric:tabular-nums;margin-top:12px}
+.cmp th,.cmp td{padding:4px 14px;border-bottom:1px solid var(--rule);text-align:right}
+.cmp th:first-child,.cmp td:first-child{text-align:left}
+.cmp caption{text-align:left;font-weight:700;padding-bottom:6px}
+.tablewrap{overflow-x:auto}
+[hidden]{display:none !important}
+@media (max-width:900px){
+  .app{grid-template-columns:8px 1fr}
+  aside{grid-column:2;border-right:0;border-bottom:1px solid var(--rule)}
+  main{grid-column:2;padding:18px 14px 28px}
+  .bar{grid-row:1 / span 2}
+  .two{grid-template-columns:1fr}
+  #plot-path{height:560px}
+}
+.home{display:inline-block;font-size:.9rem;font-weight:600;color:var(--cyan);text-decoration:none;margin-bottom:10px}
+.home:hover{text-decoration:underline}
+.btn[aria-pressed="true"]{background:var(--cyan);color:var(--bg)}
+.btn.sm{padding:3px 10px;font-size:.85rem}
+.bandctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 10px;font-size:.92rem;color:var(--muted)}
+.bandctl span{margin-right:4px}
+.invgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:6px}
+@media(max-width:900px){.invgrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar" aria-hidden="true"></div>
+  <aside aria-label="Model settings">
+    <a class="home" id="home" href="./" hidden>← All experiments</a>
+    <h1>Implied volatility lab</h1>
+    <p class="sub">Option prices are generated by the Heston stochastic volatility model and then inverted with the Black–Scholes formula. If Black–Scholes were right, every implied volatility would be the same.</p>
+
+    <fieldset>
+      <legend>Market scenario</legend>
+      <select id="preset" aria-label="Market scenario" style="width:100%">
+        <option value="bs">Black–Scholes world: constant volatility</option>
+        <option value="equity">Equity index: skew</option>
+        <option value="calm">Calm market: low volatility</option>
+        <option value="crisis">Crisis: high volatility</option>
+        <option value="smile">Symmetric smile (currency-like)</option>
+        <option value="custom">Custom</option>
+      </select>
+    </fieldset>
+
+    <fieldset>
+      <legend>Volatility level</legend>
+      <div class="param">
+        <label for="v0-n"><span><span class="name">Current volatility</span> √<span class="m">v</span><sub>0</sub> (%)</span><input id="v0-n" type="number" min="5" max="90" step="1"></label>
+        <input id="v0" type="range" min="5" max="90" step="1" aria-label="Current volatility in percent">
+      </div>
+      <div class="param">
+        <label for="th-n"><span><span class="name">Long-run volatility</span> √<span class="m">θ</span> (%)</span><input id="th-n" type="number" min="5" max="90" step="1"></label>
+        <input id="th" type="range" min="5" max="90" step="1" aria-label="Long-run volatility in percent">
+      </div>
+      <div class="param">
+        <label for="ka-n"><span><span class="name">Mean reversion</span> <span class="m">κ</span></span><input id="ka-n" type="number" min="0.1" max="10" step="0.1"></label>
+        <input id="ka" type="range" min="0.1" max="10" step="0.1" aria-label="Mean reversion speed">
+        <div class="hint">How fast the volatility returns from √v₀ to √θ.</div>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>Shape of the smile</legend>
+      <div class="param">
+        <label for="eta-n"><span><span class="name">Volatility of volatility</span> <span class="m">η</span></span><input id="eta-n" type="number" min="0" max="1.5" step="0.05"></label>
+        <input id="eta" type="range" min="0" max="1.5" step="0.05" aria-label="Volatility of volatility">
+        <div class="hint">0 gives back Black–Scholes. Larger values give more curvature.</div>
+      </div>
+      <div class="param">
+        <label for="rho-n"><span><span class="name">Correlation</span> <span class="m">ρ</span></span><input id="rho-n" type="number" min="-0.95" max="0.95" step="0.05"></label>
+        <input id="rho" type="range" min="-0.95" max="0.95" step="0.05" aria-label="Correlation between price and volatility">
+        <div class="hint">Negative: volatility rises when the price falls, which tilts the smile into a skew.</div>
+      </div>
+      <div class="param">
+        <label for="r-n"><span><span class="name">Interest rate</span> <span class="m">r</span> (%)</span><input id="r-n" type="number" min="0" max="10" step="0.5"></label>
+        <input id="r" type="range" min="0" max="10" step="0.5" aria-label="Interest rate in percent">
+      </div>
+      <p class="hint" id="feller"></p>
+    </fieldset>
+  </aside>
+
+  <main>
+    <nav class="tabs" aria-label="Views">
+      <a href="#smile" data-view="smile">Smiles</a>
+      <a href="#surface" data-view="surface">Surface</a>
+      <a href="#invert" data-view="invert">Invert one price</a>
+    </nav>
+
+    <section id="view-smile" aria-label="Implied volatility smiles">
+      <div class="bandctl" role="group" aria-label="Maturities shown">
+        <span>Maturities:</span>
+        <button type="button" class="btn sm" data-mat="0.08">1 month</button>
+        <button type="button" class="btn sm" data-mat="0.25">3 months</button>
+        <button type="button" class="btn sm" data-mat="0.5">6 months</button>
+        <button type="button" class="btn sm" data-mat="1">1 year</button>
+        <button type="button" class="btn sm" data-mat="2">2 years</button>
+      </div>
+      <div class="readout"><table>
+        <thead><tr><th>maturity</th><th>ATM implied vol</th><th>at K/S = 0.9</th><th>at K/S = 1.1</th><th>skew (0.9 − 1.1)</th></tr></thead>
+        <tbody id="smile-table"></tbody>
+      </table></div>
+      <div id="plot-smile" class="plot" style="height:400px"></div>
+      <div class="two">
+        <div id="plot-term" class="plot"></div>
+        <div id="plot-price" class="plot"></div>
+      </div>
+      <div class="note">
+        <p>Top: implied volatility against moneyness <span class="m">K/S</span>, one curve per maturity. Bottom left: at-the-money implied volatility against maturity (term structure). Bottom right: the Heston call prices that were inverted, with the no-arbitrage lower bound.</p>
+        <p>Gaps in a curve are points deep out of the money with a short maturity, where vega is below 0.02: there a price error of only 0.00001 would already move the implied volatility by 0.05 vol points, so the implied volatility cannot be recovered reliably (the ill-conditioning from the lecture).</p>
+      </div>
+    </section>
+
+    <section id="view-surface" aria-label="Implied volatility surface" hidden>
+      <div id="plot-surface" class="plot" style="height:560px"></div>
+      <p class="note">The implied volatility surface <span class="m">(K/S, T)</span> ↦ σ<sub>imp</sub>. Drag to rotate. A flat plane would mean the Black–Scholes model is correct.</p>
+    </section>
+
+    <section id="view-invert" aria-label="Invert one price" hidden>
+      <div class="invgrid">
+        <div class="param"><label for="ik"><span><span class="name">Moneyness</span> <span class="m">K/S</span></span><input id="ik" type="number" min="0.5" max="1.6" step="0.01"></label></div>
+        <div class="param"><label for="it"><span><span class="name">Maturity</span> <span class="m">T</span> (years)</span><input id="it" type="number" min="0.02" max="3" step="0.01"></label></div>
+        <div class="param"><label for="ip"><span><span class="name">Market price</span> <span class="m">C</span><sup>mkt</sup></span><input id="ip" type="number" min="0" step="0.0001"></label></div>
+        <div class="param"><label for="is0"><span><span class="name">Newton start</span> σ<sub>0</sub></span><input id="is0" type="number" min="0.01" max="3" step="0.01"></label></div>
+      </div>
+      <div class="btns" style="margin-bottom:10px">
+        <button type="button" class="btn" id="useheston">Use the Heston price</button>
+        <button type="button" class="btn" id="usehat">Start Newton at σ̂</button>
+        <span class="status" id="invstatus" aria-live="polite"></span>
+      </div>
+      <div class="readout"><table>
+        <thead><tr><th>no-arbitrage bounds</th><th>implied vol</th><th>vega at σ<sub>imp</sub></th><th>σ̂ (safe start)</th><th>bisection</th><th>Brent</th><th>Newton</th></tr></thead>
+        <tbody><tr><td id="i-b"></td><td class="em" id="i-iv"></td><td id="i-v"></td><td id="i-hat"></td><td id="i-n1"></td><td id="i-n2"></td><td id="i-n3"></td></tr></tbody>
+      </table></div>
+      <div class="two">
+        <div id="plot-inv" class="plot" style="height:380px"></div>
+        <div id="plot-conv" class="plot" style="height:380px"></div>
+      </div>
+      <div class="tablewrap"><table class="cmp" id="newton-table">
+        <caption>Newton iterates σ<sub>n+1</sub> = σ<sub>n</sub> − (C(σ<sub>n</sub>) − C<sup>mkt</sup>) / vega(σ<sub>n</sub>)</caption>
+        <thead><tr><th>n</th><th>σ<sub>n</sub></th><th>C(σ<sub>n</sub>) − C<sup>mkt</sup></th><th>vega(σ<sub>n</sub>)</th><th>error |σ<sub>n</sub> − σ<sub>imp</sub>|</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p class="note">Left: the Black–Scholes price as a function of σ, the market price, and the Newton iterates. Right: the error per iteration (or function evaluation) for bisection, Brent and Newton, tolerance 10<sup>−12</sup>. Try a deep out-of-the-money option with a short maturity and a small Newton start, for example K/S = 1.3, T = 0.25, σ<sub>0</sub> = 0.05: vega is almost zero there, the first Newton step overshoots, and the iteration diverges, while bisection and Brent still converge.</p>
+    </section>
+  </main>
+</div>
+<script>
+/* ---------- complex arithmetic on [re, im] ---------- */
+const cx=(a,b)=>[a,b];
+const cadd=(a,b)=>[a[0]+b[0],a[1]+b[1]], csub=(a,b)=>[a[0]-b[0],a[1]-b[1]];
+const cmul=(a,b)=>[a[0]*b[0]-a[1]*b[1],a[0]*b[1]+a[1]*b[0]];
+const cdiv=(a,b)=>{const d=b[0]*b[0]+b[1]*b[1];return [(a[0]*b[0]+a[1]*b[1])/d,(a[1]*b[0]-a[0]*b[1])/d];};
+const cexp=a=>{const e=Math.exp(a[0]);return [e*Math.cos(a[1]),e*Math.sin(a[1])];};
+const clog=a=>[Math.log(Math.hypot(a[0],a[1])),Math.atan2(a[1],a[0])];
+const csqrt=a=>{const r=Math.hypot(a[0],a[1]);let re=Math.sqrt((r+a[0])/2),im=Math.sqrt(Math.max(0,(r-a[0])/2));if(a[1]<0)im=-im;return [re,im];};
+const cscale=(a,s)=>[a[0]*s,a[1]*s];
+
+/* ---------- normal distribution and Black–Scholes ---------- */
+function erfc(x){const z=Math.abs(x),t=1/(1+0.5*z);const a=t*Math.exp(-z*z-1.26551223+t*(1.00002368+t*(0.37409196+t*(0.09678418+t*(-0.18628806+t*(0.27886807+t*(-1.13520398+t*(1.48851587+t*(-0.82215223+t*0.17087277)))))))));return x>=0?a:2-a;}
+const Phi=x=>0.5*erfc(-x/Math.SQRT2), phi=x=>Math.exp(-0.5*x*x)/Math.sqrt(2*Math.PI);
+function bsCall(S,K,T,r,s){
+  if(s<=0)return Math.max(S-K*Math.exp(-r*T),0);
+  const sq=s*Math.sqrt(T),d1=(Math.log(S/K)+(r+0.5*s*s)*T)/sq;return S*Phi(d1)-K*Math.exp(-r*T)*Phi(d1-sq);}
+function bsVega(S,K,T,r,s){const sq=s*Math.sqrt(T),d1=(Math.log(S/K)+(r+0.5*s*s)*T)/sq;return S*Math.sqrt(T)*phi(d1);}
+
+/* ---------- Heston characteristic function of log(S_T/S_0) with r = 0 ---------- */
+// p = {v0, kappa, theta, eta, rho}; u is complex
+function hestonCF(u,T,p){
+  if(p.eta<1e-4){ // deterministic variance: Black–Scholes with integrated variance w
+    const w=p.theta*T+(p.v0-p.theta)*(1-Math.exp(-p.kappa*T))/p.kappa;
+    const iu=cmul([0,1],u);return cexp(cscale(cadd(iu,cmul(u,u)),-0.5*w));}
+  const iu=cmul([0,1],u),k=p.kappa,e=p.eta,rho=p.rho;
+  const b=csub(cscale(iu,rho*e),[k,0]);                       // rho*eta*i*u - kappa
+  const d=csqrt(cadd(cmul(b,b),cscale(cadd(iu,cmul(u,u)),e*e)));
+  const a=cscale(b,-1);                                        // kappa - rho*eta*i*u
+  const g=cdiv(csub(a,d),cadd(a,d));
+  const edT=cexp(cscale(d,-T));
+  const one=[1,0];
+  const Cpart=cscale(csub(cscale(csub(a,d),T),cscale(clog(cdiv(csub(one,cmul(g,edT)),csub(one,g))),2)),k*p.theta/(e*e));
+  const Dpart=cmul(cscale(csub(a,d),1/(e*e)),cdiv(csub(one,edT),csub(one,cmul(g,edT))));
+  return cexp(cadd(Cpart,cscale(Dpart,p.v0)));
+}
+/* Heston call prices for several strikes at one maturity (Lewis formula, Simpson's rule).
+   The characteristic function does not depend on K, so it is evaluated once per maturity. */
+function hestonCalls(S,Ks,T,r,p){
+  // integrate on [0,U] in two Simpson segments: fine where the integrand varies fast (near 0), coarser in the tail
+  const w=Math.max(1e-6,Math.min(p.v0,p.theta)*T*0.5);
+  const U=Math.min(3000,Math.max(60,Math.sqrt(80/w)));
+  const us=[],wt=[];
+  function seg(a,b,n){const h=(b-a)/n;for(let j=0;j<=n;j++){const u=a+j*h,c=(j===0||j===n?1:(j%2?4:2))*h/3;
+    if(j===0&&us.length&&Math.abs(us[us.length-1]-u)<1e-12){wt[wt.length-1]+=c;continue;}us.push(u);wt.push(c);}}
+  seg(0,20,1000); seg(20,U,2*Math.ceil((U-20)/0.4));
+  const n=us.length,re=new Float64Array(n),im=new Float64Array(n);
+  for(let j=0;j<n;j++){const f=hestonCF([us[j],-0.5],T,p);const q=wt[j]/(us[j]*us[j]+0.25);re[j]=f[0]*q;im[j]=f[1]*q;}
+  return Ks.map(K=>{const x=Math.log(S/K)+r*T;let s=0;
+    for(let j=0;j<n;j++){const v=us[j]*x;s+=Math.cos(v)*re[j]-Math.sin(v)*im[j];}
+    return S-Math.sqrt(S*K)*Math.exp(-0.5*r*T)/Math.PI*s;});
+}
+
+/* ---------- implied volatility ---------- */
+function bounds(S,K,T,r){return [Math.max(S-K*Math.exp(-r*T),0),S];}
+function sigmaHat(S,K,T,r){return Math.sqrt(2/T*Math.abs(Math.log(S/K)+r*T));}
+// robust solver for the surface: Newton from sigma-hat, safeguarded by a bisection bracket
+function impliedVol(C,S,K,T,r){
+  const [lo0,hi0]=bounds(S,K,T,r);
+  if(!(C>lo0+1e-12*S&&C<hi0))return {iv:NaN,it:0};
+  let lo=1e-6,hi=5,s=sigmaHat(S,K,T,r);if(!(s>lo&&s<hi))s=0.3;
+  for(let it=1;it<=100;it++){
+    const f=bsCall(S,K,T,r,s)-C;
+    if(f>0)hi=s;else lo=s;
+    const v=bsVega(S,K,T,r,s);let sn=s-f/v;
+    if(!(v>1e-14)||!(sn>lo&&sn<hi))sn=0.5*(lo+hi);
+    if(Math.abs(sn-s)<1e-12||hi-lo<1e-12)return {iv:sn,it:it};
+    s=sn;
+  }
+  return {iv:s,it:100};
+}
+/* teaching versions: they record every iterate */
+function runBisection(C,S,K,T,r,tol){
+  const F=s=>bsCall(S,K,T,r,s)-C;let a=1e-6,b=5;const out=[];
+  while(b-a>tol&&out.length<200){const m=0.5*(a+b);out.push(m);if(F(m)<0)a=m;else b=m;}
+  return out;
+}
+function runNewton(C,S,K,T,r,s0,tol){
+  const out=[s0];let s=s0;
+  for(let i=0;i<60;i++){const v=bsVega(S,K,T,r,s),f=bsCall(S,K,T,r,s)-C;const sn=s-f/v;
+    if(!isFinite(sn)||Math.abs(sn)>1e6){out.push(NaN);break;}
+    out.push(sn);if(Math.abs(sn-s)<tol)break;s=sn;}
+  return out;
+}
+function runBrent(C,S,K,T,r,tol){ // Brent (1973), as in Numerical Recipes zbrent; records evaluation points
+  const F=s=>bsCall(S,K,T,r,s)-C,out=[];
+  let a=1e-6,b=5,c=b,d=0,e=0,fa=F(a),fb=F(b),fc=fb;out.push(a,b);
+  for(let it=0;it<200;it++){
+    if((fb>0&&fc>0)||(fb<0&&fc<0)){c=a;fc=fa;e=d=b-a;}
+    if(Math.abs(fc)<Math.abs(fb)){a=b;b=c;c=a;fa=fb;fb=fc;fc=fa;}
+    const tol1=2*2.2e-16*Math.abs(b)+0.5*tol,xm=0.5*(c-b);
+    if(Math.abs(xm)<=tol1||fb===0)break;
+    if(Math.abs(e)>=tol1&&Math.abs(fa)>Math.abs(fb)){
+      let p,q,s=fb/fa;
+      if(a===c){p=2*xm*s;q=1-s;}else{const qq=fa/fc,rr=fb/fc;p=s*(2*xm*qq*(qq-rr)-(b-a)*(rr-1));q=(qq-1)*(rr-1)*(s-1);}
+      if(p>0)q=-q;p=Math.abs(p);
+      if(2*p<Math.min(3*xm*q-Math.abs(tol1*q),Math.abs(e*q))){e=d;d=p/q;}else{d=xm;e=d;}
+    }else{d=xm;e=d;}
+    a=b;fa=fb;b+=Math.abs(d)>tol1?d:(xm>0?tol1:-tol1);fb=F(b);out.push(b);
+  }
+  return out;
+}
+{
+const $=id=>document.getElementById(id);
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const fmt=(x,d)=>(x===undefined||!isFinite(x))?"–":x.toFixed(d);
+const pct=(x,d)=>(x===undefined||!isFinite(x))?"–":(100*x).toFixed(d)+"%";
+const font=()=>({family:"Source Sans 3, Segoe UI, Helvetica, Arial, sans-serif",size:13,color:css("--ink")});
+const cfg={displayModeBar:false,responsive:true};
+const S0=100, MATS=[0.08,0.25,0.5,1,2], MLAB={0.08:"1 month",0.25:"3 months",0.5:"6 months",1:"1 year",2:"2 years"};
+const MNY=Array.from({length:61},(_,i)=>0.6+i*0.8/60);
+
+const PRESETS={
+  bs:{v0:20,th:20,ka:1.5,eta:0,rho:0,r:2},
+  equity:{v0:20,th:22,ka:1.5,eta:0.6,rho:-0.7,r:2},
+  calm:{v0:11,th:16,ka:2,eta:0.35,rho:-0.6,r:2},
+  crisis:{v0:60,th:30,ka:3,eta:1.0,rho:-0.8,r:2},
+  smile:{v0:12,th:12,ka:2,eta:0.5,rho:0,r:2}
+};
+const st=Object.assign({preset:"equity",mats:[0.08,0.25,1]},PRESETS.equity);
+const inv={k:1.1,T:0.5,price:NaN,s0:NaN,touchedPrice:false,touchedS0:false};
+
+function params(){return {v0:(st.v0/100)**2,theta:(st.th/100)**2,kappa:st.ka,eta:st.eta,rho:st.rho};}
+const R=()=>st.r/100;
+
+/* ---------- controls ---------- */
+const sliders=["v0","th","ka","eta","rho","r"];
+function sync(){
+  $("preset").value=st.preset;
+  sliders.forEach(k=>{$(k).value=st[k];$(k+"-n").value=st[k];});
+  document.querySelectorAll("[data-mat]").forEach(b=>b.setAttribute("aria-pressed",String(st.mats.includes(+b.dataset.mat))));
+  const p=params(),ok=2*p.kappa*p.theta>=p.eta*p.eta;
+  $("feller").textContent=st.eta===0?"Volatility of volatility is 0: the variance is deterministic, as in Black–Scholes.":
+    ("Feller condition 2κθ ≥ η²: "+(ok?"satisfied (the variance stays positive).":"not satisfied (the variance can touch zero; prices remain valid)."));
+}
+$("preset").addEventListener("change",function(){if(PRESETS[this.value]){Object.assign(st,PRESETS[this.value]);}st.preset=this.value;changed();});
+sliders.forEach(k=>{
+  $(k).addEventListener("input",function(){st[k]=parseFloat(this.value);st.preset="custom";changed();});
+  $(k+"-n").addEventListener("change",function(){let v=parseFloat(this.value);const lo=parseFloat(this.min),hi=parseFloat(this.max);
+    if(!isFinite(v))v=st[k];st[k]=Math.min(hi,Math.max(lo,v));st.preset="custom";changed();});
+});
+document.querySelectorAll("[data-mat]").forEach(b=>b.addEventListener("click",()=>{
+  const m=+b.dataset.mat;st.mats=st.mats.includes(m)?st.mats.filter(x=>x!==m):st.mats.concat([m]).sort((a,b)=>a-b);
+  if(!st.mats.length)st.mats=[m];sync();schedule();}));
+function changed(){cache=null;inv.touchedPrice=false;sync();schedule();}
+
+/* ---------- computation (cached per parameter set) ---------- */
+let cache=null;
+function compute(){
+  if(cache)return cache;
+  const p=params(),r=R(),out={};
+  for(const T of MATS){
+    const Ks=MNY.map(m=>m*S0),C=hestonCalls(S0,Ks,T,r,p);
+    const iv=C.map((c,i)=>reliableIV(c,Ks[i],T,r));
+    out[T]={C:C,iv:iv,lb:Ks.map(K=>Math.max(S0-K*Math.exp(-r*T),0))};
+  }
+  // finer maturity grid for the surface and the term structure
+  const TS=[0.05,0.08,0.12,0.17,0.25,0.35,0.5,0.7,1,1.25,1.5,1.75,2];
+  const surf=TS.map(T=>{const Ks=MNY.map(m=>m*S0),C=hestonCalls(S0,Ks,T,r,p);return C.map((c,i)=>reliableIV(c,Ks[i],T,r));});
+  const atm=TS.map(T=>impliedVol(hestonCalls(S0,[S0],T,r,p)[0],S0,S0,T,r).iv);
+  cache={grid:out,TS:TS,surf:surf,atm:atm};return cache;
+}
+// keep an implied volatility only where vega is large enough for it to be reliable
+const VEGA_MIN=0.02;
+function reliableIV(c,K,T,r){const iv=impliedVol(c,S0,K,T,r).iv;return (isFinite(iv)&&bsVega(S0,K,T,r,iv)>VEGA_MIN)?iv:NaN;}
+const ivAt=(T,m)=>{const p=params(),r=R(),K=m*S0;return impliedVol(hestonCalls(S0,[K],T,r,p)[0],S0,K,T,r).iv;};
+
+/* ---------- views ---------- */
+const view=()=>({"#surface":"surface","#invert":"invert"}[location.hash]||"smile");
+function applyView(){const v=view();["smile","surface","invert"].forEach(x=>$("view-"+x).hidden=x!==v);
+  document.querySelectorAll(".tabs a").forEach(a=>{if(a.dataset.view===v)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current");});
+  schedule(true);}
+window.addEventListener("hashchange",applyView);
+
+const MCOL=["#9cc9e8","#5aa6d8","#0076C2","#0b4f86","#0C2340"];
+const colOf=T=>MCOL[MATS.indexOf(T)];
+function base(extra){return Object.assign({margin:{l:58,r:14,t:34,b:46},paper_bgcolor:"rgba(0,0,0,0)",plot_bgcolor:"rgba(0,0,0,0)",font:font()},extra);}
+const ax=(title,o)=>Object.assign({title:{text:title},gridcolor:css("--grid"),zerolinecolor:css("--muted")},o||{});
+
+function renderSmile(){
+  const c=compute(),dark=document.documentElement.matches?null:null;
+  const tr=st.mats.map(T=>({x:MNY,y:c.grid[T].iv.map(v=>isFinite(v)?100*v:null),mode:"lines",name:MLAB[T],line:{color:colOf(T),width:2.4},connectgaps:false,
+    hovertemplate:"K/S = %{x:.2f}<br>IV = %{y:.2f}%<extra>"+MLAB[T]+"</extra>"}));
+  let lo=Infinity,hi=-Infinity;st.mats.forEach(T=>c.grid[T].iv.forEach(v=>{if(isFinite(v)){lo=Math.min(lo,v);hi=Math.max(hi,v);}}));
+  const pad=Math.max(0.01,(hi-lo)*0.15);
+  Plotly.react("plot-smile",tr.concat([{x:[1,1],y:[100*(lo-pad),100*(hi+pad)],mode:"lines",line:{color:css("--muted"),width:1,dash:"dot"},showlegend:false,hoverinfo:"skip"}]),
+    base({margin:{l:58,r:14,t:64,b:46},title:{text:"Implied volatility smiles",font:{size:14},x:0,xanchor:"left",y:0.98,yanchor:"top"},legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom"},hovermode:"closest",
+      xaxis:ax("moneyness K/S",{range:[0.6,1.4]}),yaxis:ax("implied volatility (%)",{range:[100*(lo-pad),100*(hi+pad)]})}),cfg);
+  Plotly.react("plot-term",[{x:c.TS,y:c.atm.map(v=>100*v),mode:"lines+markers",line:{color:css("--cyan"),width:2},marker:{size:5},hovertemplate:"T = %{x}<br>ATM IV = %{y:.2f}%<extra></extra>",name:"ATM implied vol"},
+    {x:[0,2.05],y:[st.th,st.th],mode:"lines",line:{color:css("--put"),dash:"dash",width:1.4},name:"long-run vol √θ",hoverinfo:"skip"},
+    {x:[0,2.05],y:[st.v0,st.v0],mode:"lines",line:{color:css("--muted"),dash:"dot",width:1.4},name:"current vol √v₀",hoverinfo:"skip"}],
+    base({margin:{l:58,r:14,t:64,b:46},title:{text:"ATM term structure",font:{size:14},x:0,xanchor:"left",y:0.98,yanchor:"top"},legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom",font:{size:11}},xaxis:ax("maturity T (years)",{range:[0,2.05]}),yaxis:ax("ATM implied vol (%)")}),cfg);
+  const T0=st.mats[st.mats.length-1],g=c.grid[T0];
+  Plotly.react("plot-price",[{x:MNY,y:g.C,mode:"lines",line:{color:colOf(T0),width:2.2},name:"Heston call price",hovertemplate:"K/S = %{x:.2f}<br>C = %{y:.4f}<extra></extra>"},
+    {x:MNY,y:g.lb,mode:"lines",line:{color:css("--muted"),dash:"dash",width:1.3},name:"no-arbitrage lower bound",hoverinfo:"skip"}],
+    base({margin:{l:58,r:14,t:64,b:46},title:{text:"Prices for "+MLAB[T0],font:{size:14},x:0,xanchor:"left",y:0.98,yanchor:"top"},legend:{orientation:"h",x:0,y:1.02,yanchor:"bottom",font:{size:11}},xaxis:ax("moneyness K/S",{range:[0.6,1.4]}),yaxis:ax("call price (S = 100)")}),cfg);
+  $("smile-table").innerHTML=st.mats.map(T=>{const a=ivAt(T,1),l=ivAt(T,0.9),h=ivAt(T,1.1);
+    return "<tr><td>"+MLAB[T]+"</td><td class='em'>"+pct(a,2)+"</td><td>"+pct(l,2)+"</td><td>"+pct(h,2)+"</td><td>"+(isFinite(l-h)?(100*(l-h)).toFixed(2)+" pts":"–")+"</td></tr>";}).join("");
+}
+function renderSurface(){
+  const c=compute();
+  Plotly.react("plot-surface",[{type:"surface",x:MNY,y:c.TS,z:c.surf.map(row=>row.map(v=>isFinite(v)?100*v:null)),colorscale:[[0,"#0C2340"],[0.5,"#0076C2"],[1,"#9fd4f5"]],showscale:false,
+    hovertemplate:"K/S = %{x:.2f}<br>T = %{y}<br>IV = %{z:.2f}%<extra></extra>"}],
+    {margin:{l:0,r:0,t:10,b:0},paper_bgcolor:"rgba(0,0,0,0)",font:font(),
+     scene:{xaxis:{title:{text:"K/S"},gridcolor:css("--grid")},yaxis:{title:{text:"T"},gridcolor:css("--grid")},zaxis:{title:{text:"IV (%)"},gridcolor:css("--grid")},
+       camera:{eye:{x:-1.7,y:-1.5,z:0.8}},aspectmode:"manual",aspectratio:{x:1.2,y:1,z:0.7}},uirevision:"keep"},cfg);
+}
+
+/* ---------- invert one price ---------- */
+function syncInv(){
+  const r=R(),K=inv.k*S0;
+  if(!inv.touchedPrice)inv.price=hestonCalls(S0,[K],inv.T,r,params())[0];
+  if(!inv.touchedS0)inv.s0=sigmaHat(S0,K,inv.T,r);
+  $("ik").value=inv.k;$("it").value=inv.T;$("ip").value=inv.price.toFixed(4);$("is0").value=inv.s0.toFixed(4);
+}
+["ik","it"].forEach(id=>$(id).addEventListener("change",function(){let v=parseFloat(this.value);const lo=parseFloat(this.min),hi=parseFloat(this.max);
+  if(!isFinite(v))return;v=Math.min(hi,Math.max(lo,v));if(id==="ik")inv.k=v;else inv.T=v;inv.touchedPrice=false;inv.touchedS0=false;schedule();}));
+$("ip").addEventListener("change",function(){const v=parseFloat(this.value);if(isFinite(v)&&v>=0){inv.price=v;inv.touchedPrice=true;}schedule();});
+$("is0").addEventListener("change",function(){const v=parseFloat(this.value);if(isFinite(v)&&v>0){inv.s0=v;inv.touchedS0=true;}schedule();});
+$("useheston").addEventListener("click",()=>{inv.touchedPrice=false;schedule();});
+$("usehat").addEventListener("click",()=>{inv.touchedS0=false;schedule();});
+
+function renderInvert(){
+  syncInv();
+  const r=R(),K=inv.k*S0,T=inv.T,C=inv.price,[lb,ub]=bounds(S0,K,T,r),sol=impliedVol(C,S0,K,T,r),siv=sol.iv,hat=sigmaHat(S0,K,T,r);
+  $("i-b").textContent=fmt(lb,4)+" < C < "+fmt(ub,0);$("i-iv").textContent=pct(siv,4);
+  $("i-v").textContent=isFinite(siv)?bsVega(S0,K,T,r,siv).toExponential(3):"–";$("i-hat").textContent=fmt(hat,4);
+  if(!isFinite(siv)){
+    $("invstatus").textContent="This price violates the no-arbitrage bounds (or is numerically equal to the lower bound): no implied volatility exists.";
+    ["i-n1","i-n2","i-n3"].forEach(id=>$(id).textContent="–");
+    $("newton-table").querySelector("tbody").innerHTML="";Plotly.purge("plot-inv");Plotly.purge("plot-conv");return;}
+  $("invstatus").textContent="";
+  const tol=1e-12,bis=runBisection(C,S0,K,T,r,tol),br=runBrent(C,S0,K,T,r,tol),nw=runNewton(C,S0,K,T,r,inv.s0,tol);
+  const diverged=nw.some(v=>!isFinite(v))||Math.abs(nw[nw.length-1]-siv)>1e-6;
+  $("i-n1").textContent=bis.length+" steps";$("i-n2").textContent=br.length+" evaluations";
+  $("i-n3").textContent=diverged?"diverges":(nw.length-1)+" steps";$("i-n3").style.color=diverged?css("--bad"):"";
+  // table
+  $("newton-table").querySelector("tbody").innerHTML=nw.slice(0,12).map((s,n)=>{
+    if(!isFinite(s))return "<tr><td>"+n+"</td><td colspan='4' style='color:"+css("--bad")+"'>overflow: the iteration has diverged</td></tr>";
+    const f=bsCall(S0,K,T,r,s)-C,v=bsVega(S0,K,T,r,s);
+    return "<tr><td>"+n+"</td><td>"+s.toFixed(8)+"</td><td>"+f.toExponential(3)+"</td><td>"+v.toExponential(3)+"</td><td>"+Math.abs(s-siv).toExponential(2)+"</td></tr>";}).join("");
+  // C(sigma) with iterates
+  const smax=Math.max(1.2,1.3*siv,...nw.filter(v=>isFinite(v)&&v<3).map(v=>v*1.1)),xs=Array.from({length:240},(_,i)=>0.005+i*(smax-0.005)/239);
+  const fin=nw.filter(v=>isFinite(v)&&v>0&&v<smax);
+  Plotly.react("plot-inv",[
+    {x:xs,y:xs.map(s=>bsCall(S0,K,T,r,s)),mode:"lines",line:{color:css("--cyan"),width:2.2},name:"C(σ)",hovertemplate:"σ = %{x:.3f}<br>C = %{y:.4f}<extra></extra>"},
+    {x:[0,smax],y:[C,C],mode:"lines",line:{color:css("--put"),width:1.5},name:"market price",hoverinfo:"skip"},
+    {x:fin,y:fin.map(s=>bsCall(S0,K,T,r,s)),mode:"markers+text",text:fin.map((_,i)=>"σ"+i),textposition:"top left",marker:{color:css("--ink"),size:7},name:"Newton iterates",hoverinfo:"skip"},
+    {x:[siv],y:[C],mode:"markers",marker:{color:css("--put"),size:10,symbol:"diamond"},name:"σ_imp",hoverinfo:"skip"}
+  ],base({title:{text:"Inverting the Black–Scholes price",font:{size:14},x:0,xanchor:"left"},legend:{x:0.02,y:0.98,font:{size:11}},
+     xaxis:ax("volatility σ",{range:[0,smax]}),yaxis:ax("price")}),cfg);
+  const err=a=>a.map(v=>isFinite(v)?Math.max(Math.abs(v-siv),1e-16):null);
+  Plotly.react("plot-conv",[
+    {x:bis.map((_,i)=>i+1),y:err(bis),mode:"lines+markers",marker:{size:3},line:{color:"#9cc9e8"},name:"bisection"},
+    {x:br.map((_,i)=>i+1),y:err(br),mode:"lines+markers",marker:{size:4},line:{color:css("--put")},name:"Brent"},
+    {x:nw.map((_,i)=>i),y:err(nw),mode:"lines+markers",marker:{size:6,symbol:"triangle-up"},line:{color:css("--ink")},name:"Newton"}
+  ],base({title:{text:"Convergence",font:{size:14},x:0,xanchor:"left"},legend:{x:0.6,y:0.98,font:{size:11}},
+     xaxis:ax("iteration / evaluation"),yaxis:ax("error |σ_k − σ_imp|",{type:"log",exponentformat:"power",range:[-16,1]})}),cfg);
+}
+
+/* ---------- render ---------- */
+let pend=false,rs=false;
+function schedule(r){if(r)rs=true;if(pend)return;pend=true;requestAnimationFrame(render);}
+function render(){
+  pend=false;
+  if(typeof Plotly==="undefined"){$("plot-smile").textContent="The plotting library did not load. Check your internet connection and reload the page.";return;}
+  const v=view();
+  if(v==="smile")renderSmile();else if(v==="surface")renderSurface();else renderInvert();
+  if(rs){rs=false;({smile:["plot-smile","plot-term","plot-price"],surface:["plot-surface"],invert:["plot-inv","plot-conv"]}[v]).forEach(id=>{try{Plotly.Plots.resize(id);}catch(e){}});}
+}
+const mq=window.matchMedia("(prefers-color-scheme: dark)");if(mq.addEventListener)mq.addEventListener("change",()=>schedule());
+if(/github\.io$/.test(location.hostname)||location.protocol==="file:")$("home").hidden=false;
+sync();applyView();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>schedule(true));
+}
+
+</script>
+</body>
+</html>
